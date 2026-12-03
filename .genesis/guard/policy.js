@@ -21,6 +21,7 @@ import {
   parsePush as parsePushShell,
   pushVerdict,
   hookBypassReason,
+  mcpVerdict,
   readsSecretFile as readsSecretFileTokens,
   inlineSourceTouchesSecret,
   hiddenOrBulkReason,
@@ -758,6 +759,8 @@ export function commandText(input) {
  */
 export function decide(payload) {
   const toolName = payload?.tool_name ?? ''
+  // An MCP tool (Supabase, Vercel, GitHub...) is judged by its name and, for SQL, its statement.
+  if (toolName.startsWith('mcp__')) return mcpVerdict(toolName, payload?.tool_input)
   if (toolName && toolName !== 'Bash') {
     return { action: 'allow', reason: `not a Bash command (${toolName})` }
   }

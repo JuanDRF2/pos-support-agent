@@ -206,8 +206,8 @@ export function pushVerdict(push) {
   const deletes = push.deleteFlag || push.refspecs.some((r) => r.startsWith(':'))
   if (deletes && toProtected) return { action: 'block', reason: 'deleting a protected branch (main/master) on the remote' }
   if (push.force && toProtected) return { action: 'block', reason: 'force-push to a protected branch rewrites shared history' }
-  if (deletes) return { action: 'ask', reason: 'deleting a remote branch or tag' }
-  if (push.force) return { action: 'ask', reason: 'force-push rewrites history on the remote' }
+  if (deletes) return ask('deleting a remote branch or tag')
+  if (push.force) return ask('force-push rewrites history on the remote')
   return null
 }
 
@@ -505,4 +505,138 @@ export function inlineInterpreterTouchesGuard(rawCommand, cwd) {
   const inline = /\b(python3?|node|deno|ruby|perl|php)\b[^\n|&;]*(\s-[ce]\s|<<)/i.test(text) || (/\bawk\b/i.test(text) && /(>|system\()/.test(text))
   if (!inline) return false
   return mentionsGuardPath(text) || mentionsGuardPath(cwd)
+}
+
+// ── MCP tools ────────────────────────────────────────────────────────────────────────────────────────────────────────
+//
+// The guard used to judge Bash only, so an MCP tool (Supabase, Vercel, GitHub, Stripe...) reached production without the
+// guard seeing the call. Verified against Claude Code 2.1.335: a PreToolUse hook matched on `^mcp__.*` fires for
+// `mcp__<server>__<tool>`, `tool_input` is the tool's own arguments, and an exit 2 blocks the call even with
+// --dangerously-skip-permissions. (An `ask` in a non-interactive `-p` run is refused, since nobody can answer it.)
+//
+// All there is to go on is the tool's NAME (and, for SQL, the query), so the rule is lopsided on purpose:
+//   - an irreversible verb (delete, drop, destroy...) or irreversible SQL is BLOCKED;
+//   - a name made only of read verbs passes, unless it reads secrets (env, keys, tokens), which asks;
+//   - everything else, including a verb nobody has heard of, ASKS. A heuristic that guesses "safe" for the unknown is the
+//     one that fails quietly.
+// Best effort, like the rest of this guard: it is friction against an agent's accident, not a boundary.
+
+const MCP_IRREVERSIBLE = new Set(['delete', 'destroy', 'drop', 'purge', 'wipe', 'truncate', 'terminate'])
+const MCP_READS = new Set(['get', 'list', 'search', 'read', 'find', 'fetch', 'describe', 'show', 'view', 'check', 'count', 'aggregate', 'lookup', 'filter', 'download', 'whoami', 'status', 'explain', 'query'])
+const MCP_WRITES = new Set([
+  'create', 'update', 'edit', 'set', 'add', 'write', 'put', 'patch', 'post', 'push', 'merge', 'deploy', 'publish', 'send', 'buy', 'purchase',
+  'upload', 'move', 'rename', 'restore', 'rollback', 'promote', 'approve', 'sign', 'share', 'invite', 'grant', 'revoke', 'remove', 'trash',
+  'cancel', 'stop', 'kill', 'start', 'run', 'invoke', 'execute', 'enable', 'disable', 'pause', 'resume', 'rotate', 'import', 'fork', 'request',
+  'apply', 'activate', 'reply', 'forward', 'label', 'unlabel', 'mark', 'respond', 'transition', 'close', 'reopen', 'accept', 'reject', 'assign',
+  'upsert', 'transfer', 'reset', 'retry', 'replace', 'register', 'link', 'unlink', 'attach', 'detach', 'issue', 'invalidate', 'stage', 'submit',
+  'record', 'test', 'generate', 'authenticate', 'complete',
+])
+/** Words that make a READ tool one that returns secrets: asked about rather than waved through. */
+const MCP_SECRETISH = new Set(['env', 'envs', 'secret', 'secrets', 'token', 'tokens', 'key', 'keys', 'credential', 'credentials', 'password', 'passwords'])
+const MCP_ASK_CONTEXT =
+  'Genesis asks before an MCP tool changes something outside this project (a database, a deployment, a repository, a message). Tell the person what it will do, and let them confirm.'
+/** @param {string} reason @returns {{ action: 'ask', reason: string, context: string }} */
+const ask = (reason) => ({ action: 'ask', reason, context: MCP_ASK_CONTEXT })
+/** The argument names a SQL-carrying tool receives its statement in. */
+const MCP_SQL_KEYS = ['query', 'sql', 'statement']
+/** Genesis's own design server (`.mcp.json`): the design step writes through it, so its verbs are not asked about. */
+const GENESIS_DESIGN_SERVER = 'claude-design'
+
+/** @param {string} toolName @returns {{ server: string, tool: string } | null} */
+function parseMcpName(toolName) {
+  if (!toolName.startsWith('mcp__')) return null
+  const rest = toolName.slice(5)
+  const i = rest.indexOf('__')
+  if (i <= 0 || i + 2 >= rest.length) return null
+  return { server: rest.slice(0, i), tool: rest.slice(i + 2) }
+}
+
+/** The words of a tool name: `notion-delete-pages`, `delete_thing` and `deleteThing` all give `delete`. @param {string} tool */
+function toolWords(tool) {
+  return tool
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+}
+
+/** SQL with comments and quoted text blanked, so a keyword in a string or hidden by `/**\/` is judged as the database will. @param {string} sql */
+function sqlForJudging(sql) {
+  return sql
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/'(?:[^']|'')*'/g, "''")
+    .replace(/"(?:[^"]|"")*"/g, '""')
+}
+
+const DESTRUCTIVE_SQL = /\b(drop\s+(table|database|schema|column|policy|view|role|user)|truncate|disable\s+row\s+level\s+security)\b/i
+const WRITE_SQL_STATEMENT =
+  /\b(insert\s+into|update\s+[\w."`]+\s+set|delete\s+from|alter\s+(table|policy|role|database|schema)|create\s+(table|database|schema|index|policy|role|function|trigger|extension|view)|merge\s+into|upsert|grant\b|revoke\b|comment\s+on|vacuum|reindex)/i
+
+/**
+ * @param {string} sql
+ * @returns {'block' | 'ask' | 'allow'}
+ */
+function sqlVerdict(sql) {
+  const clean = sqlForJudging(sql)
+  if (DESTRUCTIVE_SQL.test(clean)) return 'block'
+  // A DELETE with no WHERE empties the table: irreversible the same way a TRUNCATE is.
+  if (clean.split(';').some((stmt) => /\bdelete\s+from\b/i.test(stmt) && !/\bwhere\b/i.test(stmt))) return 'block'
+  return WRITE_SQL_STATEMENT.test(clean) ? 'ask' : 'allow'
+}
+
+/** @param {unknown} input @returns {string | null} the statement, when the call carries one as text */
+function sqlOf(input) {
+  if (!input || typeof input !== 'object') return null
+  for (const [k, v] of Object.entries(input)) {
+    if (MCP_SQL_KEYS.includes(k.toLowerCase()) && typeof v === 'string') return v
+  }
+  return null
+}
+
+/**
+ * The guard's verdict on an MCP tool call.
+ * @param {string} toolName `mcp__<server>__<tool>`
+ * @param {unknown} toolInput the tool's arguments, as the hook receives them
+ * @returns {{ action: 'allow', reason: string } | { action: 'ask', reason: string, context: string } | { action: 'block', reason: string }}
+ */
+export function mcpVerdict(toolName, toolInput) {
+  const parsed = parseMcpName(toolName)
+  if (!parsed) {
+    return ask(`${toolName} is an MCP tool whose name the guard cannot read, so it cannot be judged. Confirm it is what you expect.`)
+  }
+  const words = toolWords(parsed.tool)
+  const irreversible = words.find((w) => MCP_IRREVERSIBLE.has(w))
+  if (irreversible) {
+    return {
+      action: 'block',
+      reason: `${toolName} is irreversible ("${irreversible}"): it removes something outside this project that cannot be brought back from here. A person can do it from the service's own dashboard or their own terminal.`,
+    }
+  }
+
+  // SQL is judged by what it does, whichever tool carries it.
+  const carriesSql = words.includes('sql') || (words.includes('query') && (words.includes('database') || words.includes('db')))
+  if (carriesSql) {
+    const sql = sqlOf(toolInput)
+    if (sql === null) return ask(`${toolName} runs SQL but the statement could not be read, so it cannot be judged. Confirm it first.`)
+    const verdict = sqlVerdict(sql)
+    if (verdict === 'block') {
+      return { action: 'block', reason: `${toolName} would run irreversible SQL (DROP, TRUNCATE, a DELETE with no WHERE, or turning row level security off). A person can run it from the database's own console.` }
+    }
+    if (verdict === 'ask') return ask(`${toolName} would change data or structure in a database. Confirm the statement before it runs.`)
+    return { action: 'allow', reason: 'a read-only SQL statement' }
+  }
+
+  // Genesis's own design server: the design step has to write through it.
+  if (parsed.server === GENESIS_DESIGN_SERVER) return { action: 'allow', reason: "Genesis's design server" }
+
+  const writes = words.some((w) => MCP_WRITES.has(w))
+  const reads = words.some((w) => MCP_READS.has(w))
+  if (reads && !writes) {
+    if (words.some((w) => MCP_SECRETISH.has(w))) {
+      return ask(`${toolName} reads secrets (environment variables, keys or tokens). Confirm it before they are shown to the agent.`)
+    }
+    return { action: 'allow', reason: 'a read-only MCP tool' }
+  }
+  return ask(`${toolName} changes something outside this project, or the guard cannot tell that it does not. Confirm it first.`)
 }
