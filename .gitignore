@@ -13,3 +13,5 @@ data/
 .env.*
 !.env.example
 .checks/
+*.pem
+*.key
