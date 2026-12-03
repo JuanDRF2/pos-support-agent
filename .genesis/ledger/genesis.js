@@ -2,7 +2,7 @@
 
 // src/initiatives/bin.ts
 import { basename, isAbsolute as isAbsolute4, join as join21 } from "node:path";
-import { existsSync as existsSync20, mkdirSync as mkdirSync11, readFileSync as readFileSync18, readdirSync as readdirSync10, rmSync as rmSync4, writeFileSync as writeFileSync12 } from "node:fs";
+import { existsSync as existsSync21, mkdirSync as mkdirSync12, readFileSync as readFileSync19, readdirSync as readdirSync10, rmSync as rmSync4, writeFileSync as writeFileSync13 } from "node:fs";
 import { homedir as homedir5, userInfo } from "node:os";
 import { spawnSync as spawnSync9 } from "node:child_process";
 import { createInterface } from "node:readline/promises";
@@ -24,7 +24,7 @@ import { join } from "node:path";
 // src/i18n/helper.ts
 var es = {
   // ── help ────────────────────────────────────────────────────────────────────
-  "helper.usage": 'genesis \u2014 registro de iniciativas\n\n  genesis change new "<t\xEDtulo>"          crea una iniciativa nueva\n  genesis ingest <spec.json>             importa una Build-Ready Spec a una iniciativa ya armada\n  genesis board                          lista las iniciativas y el estado de sus firmas, infra y dise\xF1o\n  genesis validate [id]                  revisa que la carpeta de cada iniciativa sea coherente (estado, firmas, specs, enlaces)\n  genesis decide <id> "<qu\xE9>"            registra una decisi\xF3n (DEC-*) y marca como desactualizado lo que afecta (--affects a,b --supersedes DEC-x --why t --rejected "opci\xF3n: raz\xF3n" --breaks-at t --evidence f1,f2)\n  genesis check [<n> <A|B|C>]            comprobaci\xF3n de lectura de docs/HOW-IT-WORKS.md: muestra la siguiente pregunta (3 opciones) o la responde con una letra\n  genesis sign                           firma docs/HOW-IT-WORKS.md como le\xEDdo; se rechaza hasta aprobar todos los puntos de control\n  genesis signing <setup|status|adopt>   firmas con huella (Touch ID): activa las aprobaciones firmadas, muestra su estado o re-firma lo ya aprobado\n  genesis how-it-works [--no-llm]        genera docs/HOW-IT-WORKS.md desde el registro de decisiones (el modelo solo trabaja en las decisiones que cambiaron)\n  genesis manual [--no-llm]              manual en lenguaje sencillo (encabezados fijos): secciones del registro y puntos del README con citas verificadas\n  genesis backfill propose --into <id>   propone decisiones a partir del historial escrito del proyecto (citas verificadas); luego: backfill apply --accept 1,3\n  genesis cards-draft                    prepara borradores de tarjetas de estudio de Product Brain (card-v1) desde el registro de decisiones, en docs/cards-draft/\n  genesis reconcile <id> <artefacto>     quita la marca de desactualizado despu\xE9s de poner el artefacto al d\xEDa\n  genesis breakpoint <id> "<qu\xE9 pas\xF3>"   deja anotado que el trabajo se detuvo para pedirle una decisi\xF3n a una persona (solo agrega, no se firma)\n  genesis judge <id>                     veredicto adversarial de preparaci\xF3n sobre el paquete de specs (PASS / PASS WITH OBSERVATIONS / FAIL)\n  genesis verify                         corre las validaciones del proyecto (typecheck/lint/test/build): la autocomprobaci\xF3n del loop\n  genesis review                         revisa solo el diff del \xE1rbol de trabajo (c\xF3digo y seguridad): hallazgos; lo obligatorio bloquea\n  genesis loop [archivo-de-tareas]       reparte las tareas en trabajos aislados en worktrees, autoverificados y autorrevisados\n  genesis gate approve <id> <firma>      aprueba una firma (proposal | implementation | design): INTERACTIVO; no firma la plantilla sin completar, salvo --anyway "<raz\xF3n>"\n  genesis gate request-changes <id> <firma> --note "<qu\xE9 cambiar>"   devuelve una firma con lo que hay que cambiar (queda en el registro): INTERACTIVO\n  genesis seal <id>                      vuelve a sellar las firmas de una iniciativa despu\xE9s de que revisaste un state.yaml cambiado fuera de genesis: INTERACTIVO\n  genesis gate waive <id> design --reason "<por qu\xE9>"   omite la firma de dise\xF1o cuando nadie puede producir pantallas (una decisi\xF3n humana que queda registrada)\n  genesis infra set <id> <alcance>       registra el alcance de infraestructura ({scopes})\n  genesis infra accept <id>              acepta la firma de infraestructura de un alcance de proyecto: INTERACTIVO\n  genesis agent set <builder|critic> <claude|codex> [--project]   elige qu\xE9 agente construye y cu\xE1l revisa (este proyecto, o tu valor por defecto)\n  genesis design status                  \xBFel dise\xF1o est\xE1 activo aqu\xED y contra qu\xE9 sistema de dise\xF1o? (solo lectura)\n  genesis design system set <id> [--commit <sha>]   guarda el sistema de dise\xF1o que us\xF3 una sincronizaci\xF3n\n  genesis design update                  actualiza el sistema de dise\xF1o configurado a su \xFAltima rama\n  genesis design set <id> <necesidad>    registra si esta iniciativa tiene interfaz ({needs})\n  genesis design pull <id> [--clean]     copia las pantallas en local (las URL de vista previa van por stdin, nunca por argv)\n  genesis design record <id> --system <id> --commit <sha> --project <id> --url <url>\n                                            registra el dise\xF1o que produjo una sincronizaci\xF3n (reabre la firma de dise\xF1o)\n  genesis design audit <id>              revisa que las pantallas copiadas sean autocontenidas\n  genesis change archive <id>            archiva una iniciativa terminada: pide un "End-user check" decidido con --why, o --abandon "<raz\xF3n>"\n\nLas aprobaciones (gate approve, infra accept, seal) las debe hacer una persona en una terminal.\n',
+  "helper.usage": 'genesis \u2014 registro de iniciativas\n\n  genesis change new "<t\xEDtulo>"          crea una iniciativa nueva\n  genesis ingest <spec.json>             importa una Build-Ready Spec a una iniciativa ya armada\n  genesis board                          lista las iniciativas y el estado de sus firmas, infra y dise\xF1o\n  genesis validate [id]                  revisa que la carpeta de cada iniciativa sea coherente (estado, firmas, specs, enlaces)\n  genesis decide <id> "<qu\xE9>"            registra una decisi\xF3n (DEC-*) y marca como desactualizado lo que afecta (--affects a,b --supersedes DEC-x --why t --rejected "opci\xF3n: raz\xF3n" --breaks-at t --evidence f1,f2)\n  genesis check [<n> <A|B|C>]            comprobaci\xF3n de lectura de docs/HOW-IT-WORKS.md: muestra la siguiente pregunta (3 opciones) o la responde con una letra\n  genesis sign                           firma docs/HOW-IT-WORKS.md como le\xEDdo; se rechaza hasta aprobar todos los puntos de control\n  genesis signing <setup|status|adopt>   firmas con huella (Touch ID): activa las aprobaciones firmadas, muestra su estado o re-firma lo ya aprobado\n  genesis how-it-works [--no-llm]        genera docs/HOW-IT-WORKS.md desde el registro de decisiones (el modelo solo trabaja en las decisiones que cambiaron)\n  genesis manual [--no-llm]              manual en lenguaje sencillo (encabezados fijos): secciones del registro y puntos del README con citas verificadas\n  genesis backfill propose --into <id>   propone decisiones a partir del historial escrito del proyecto (citas verificadas); luego: backfill apply --accept 1,3\n  genesis cards-draft                    prepara borradores de tarjetas de estudio de Product Brain (card-v1) desde el registro de decisiones, en docs/cards-draft/\n  genesis reconcile <id> <artefacto>     quita la marca de desactualizado despu\xE9s de poner el artefacto al d\xEDa\n  genesis breakpoint <id> "<qu\xE9 pas\xF3>"   deja anotado que el trabajo se detuvo para pedirle una decisi\xF3n a una persona (solo agrega, no se firma)\n  genesis judge <id>                     veredicto adversarial de preparaci\xF3n sobre el paquete de specs (PASS / PASS WITH OBSERVATIONS / FAIL)\n  genesis verify                         corre las validaciones del proyecto (typecheck/lint/test/build): la autocomprobaci\xF3n del loop\n  genesis review                         revisa solo el diff del \xE1rbol de trabajo (c\xF3digo y seguridad): hallazgos; lo obligatorio bloquea\n  genesis loop [archivo-de-tareas]       reparte las tareas en trabajos aislados en worktrees, autoverificados y autorrevisados\n  genesis gate approve <id> <firma>      aprueba una firma (proposal | implementation | design): INTERACTIVO; no firma la plantilla sin completar, salvo --anyway "<raz\xF3n>"\n  genesis gate request-changes <id> <firma> --note "<qu\xE9 cambiar>"   devuelve una firma con lo que hay que cambiar (queda en el registro): INTERACTIVO\n  genesis seal <id>                      vuelve a sellar las firmas de una iniciativa despu\xE9s de que revisaste un state.yaml cambiado fuera de genesis: INTERACTIVO\n  genesis gate waive <id> design --reason "<por qu\xE9>"   omite la firma de dise\xF1o cuando nadie puede producir pantallas (una decisi\xF3n humana que queda registrada)\n  genesis infra set <id> <alcance>       registra el alcance de infraestructura ({scopes})\n  genesis infra accept <id>              acepta la firma de infraestructura de un alcance de proyecto: INTERACTIVO\n  genesis agent set <builder|critic> <claude|codex> [--project]   elige qu\xE9 agente construye y cu\xE1l revisa (este proyecto, o tu valor por defecto)\n  genesis profile [set <standard|solo> [--project]]   cu\xE1nto le pide Genesis a la persona (solo cambia el texto de AGENTS.md; las dos firmas siguen)\n  genesis design status                  \xBFel dise\xF1o est\xE1 activo aqu\xED y contra qu\xE9 sistema de dise\xF1o? (solo lectura)\n  genesis design system set <id> [--commit <sha>]   guarda el sistema de dise\xF1o que us\xF3 una sincronizaci\xF3n\n  genesis design update                  actualiza el sistema de dise\xF1o configurado a su \xFAltima rama\n  genesis design set <id> <necesidad>    registra si esta iniciativa tiene interfaz ({needs})\n  genesis design pull <id> [--clean]     copia las pantallas en local (las URL de vista previa van por stdin, nunca por argv)\n  genesis design record <id> --system <id> --commit <sha> --project <id> --url <url>\n                                            registra el dise\xF1o que produjo una sincronizaci\xF3n (reabre la firma de dise\xF1o)\n  genesis design audit <id>              revisa que las pantallas copiadas sean autocontenidas\n  genesis change archive <id>            archiva una iniciativa terminada: pide un "End-user check" decidido con --why, o --abandon "<raz\xF3n>"\n\nLas aprobaciones (gate approve, infra accept, seal) las debe hacer una persona en una terminal.\n',
   // ── board ───────────────────────────────────────────────────────────────────
   "helper.board.empty": 'No hay iniciativas activas. Crea una con: genesis change new "<t\xEDtulo>"',
   "helper.board.title": "INICIATIVAS",
@@ -174,6 +174,11 @@ var es = {
   "helper.agent.usage": "Uso: genesis agent set <builder|critic> <claude|codex> [--project]",
   "helper.agent.unknown": "\xAB{agent}\xBB no es un agente conocido: genesis agent set {role} <{agents}>",
   "helper.agent.project": "Registrado: el {role} de este proyecto ahora es {agent}.",
+  "helper.profile.usage": "Uso: genesis profile [set <{profiles}> [--project]]",
+  "helper.profile.unknown": "\xAB{profile}\xBB no es un perfil conocido: genesis profile set <{profiles}> [--project]",
+  "helper.profile.project": "Registrado: el perfil de este proyecto ahora es {profile}. Corre `genesis continue` para actualizar AGENTS.md (si lo personalizaste, no se toca).",
+  "helper.profile.global": "Registrado: tu perfil por defecto ahora es {profile} (para proyectos nuevos y los que no digan otra cosa).",
+  "helper.profile.show": "Perfil en este proyecto: {profile} (tu valor por defecto: {global}). Solo cambia el texto de AGENTS.md; el hook y las dos firmas son iguales en todos.",
   "helper.agent.global": "Registrado: tu {role} por defecto ahora es {agent} (en todos los proyectos que no digan otra cosa).",
   // ── design (bin.ts) ─────────────────────────────────────────────────────────
   "helper.design.systemSet.usage": "Uso: genesis design system set <id-del-sistema-de-dise\xF1o> [--commit <sha>]",
@@ -430,6 +435,7 @@ var en = {
   genesis infra set <id> <scope>         record infra scope ({scopes})
   genesis infra accept <id>              accept a project-scoped infra gate \u2014 INTERACTIVE
   genesis agent set <builder|critic> <claude|codex> [--project]   choose which agent builds and which reviews (this project, or your default)
+  genesis profile [set <standard|solo> [--project]]   how much Genesis asks of the person (wording of AGENTS.md only; both signatures stay)
   genesis design status                  is design on here, and against which design system? (read-only)
   genesis design system set <id> [--commit <sha>]   cache the design system a sync used
   genesis design update                  refresh the configured design system to its latest branch
@@ -590,6 +596,11 @@ Approvals (gate approve, infra accept, seal) must be run by a human in a termina
   "helper.agent.usage": "Usage: genesis agent set <builder|critic> <claude|codex> [--project]",
   "helper.agent.unknown": `"{agent}" isn't a known agent \u2014 genesis agent set {role} <{agents}>`,
   "helper.agent.project": "Recorded: this project's {role} is now {agent}.",
+  "helper.profile.usage": "Usage: genesis profile [set <{profiles}> [--project]]",
+  "helper.profile.unknown": `"{profile}" isn't a known profile: genesis profile set <{profiles}> [--project]`,
+  "helper.profile.project": "Recorded: this project's profile is now {profile}. Run `genesis continue` to update AGENTS.md (a customized one is left alone).",
+  "helper.profile.global": "Recorded: your default profile is now {profile} (new projects, and any that don't say otherwise).",
+  "helper.profile.show": "Profile in this project: {profile} (your default: {global}). It only changes the wording of AGENTS.md; the hook and both signatures are the same in every profile.",
   "helper.agent.global": "Recorded: your default {role} is now {agent} (every project that doesn't say otherwise).",
   // ── design (bin.ts) ─────────────────────────────────────────────────────────
   "helper.design.systemSet.usage": "Usage: genesis design system set <design-system-id> [--commit <sha>]",
@@ -1822,7 +1833,7 @@ function validateDesignSystem(cfg) {
     return { ok: false, problems, isGitRepo, hasBranch, pendingClone: false };
   }
   const git = (args) => {
-    const r = spawnSync("git", ["-C", cfg.repo, ...args], { encoding: "utf8" });
+    const r = spawnSync("git", ["-C", cfg.repo, ...args], { encoding: "utf8", timeout: 15e3 });
     return { ok: r.status === 0, out: (r.stdout ?? "").trim() };
   };
   isGitRepo = git(["rev-parse", "--is-inside-work-tree"]).ok;
@@ -3348,7 +3359,7 @@ function scanForSecrets(text2) {
 }
 
 // src/initiatives/secrets.ts
-var KNOWN_EXAMPLES = /AKIAIOSFODNN7EXAMPLE/g;
+var KNOWN_EXAMPLES = /AKIA[I]OSFODNN7EXAMPLE/g;
 function secretFindings(text2) {
   return scanForSecrets(String(text2).replace(KNOWN_EXAMPLES, ""));
 }
@@ -3381,8 +3392,9 @@ function runAgent(bin, args, opts) {
   const timeoutMs = opts.timeoutMs ?? 6e5;
   assertNoSecrets([...args, opts.input ?? ""].join("\n"), "send");
   const r = spawnSync3(bin, args, { cwd: opts.cwd, input: opts.input, encoding: "utf8", timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
-  if (r.error) {
-    const code = r.error.code;
+  const code = r.error?.code;
+  const diedBeforeReading = code === "EPIPE" && (r.signal !== null || r.status !== null && r.status !== 0);
+  if (r.error && !diedBeforeReading) {
     if (code === "ETIMEDOUT") throw new AgentError("rest.agent.timedOut", { bin, seconds: Math.round(timeoutMs / 1e3) });
     throw new AgentError("rest.agent.cannotRun", { bin, why: r.error.message });
   }
@@ -5575,9 +5587,49 @@ async function readCapped(res) {
   return Buffer.concat(chunks);
 }
 
-// src/config/agents.ts
+// src/config/profile.ts
 import { existsSync as existsSync15, mkdirSync as mkdirSync9, readFileSync as readFileSync15, writeFileSync as writeFileSync10 } from "node:fs";
 import { dirname as dirname9 } from "node:path";
+var PROFILES = ["standard", "solo"];
+var DEFAULT_PROFILE = "standard";
+function isProfile(value) {
+  return typeof value === "string" && PROFILES.includes(value);
+}
+function readConfig(path) {
+  if (!existsSync15(path)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync15(path, "utf8"));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+function profileOf(config) {
+  const raw = config?.profile;
+  return isProfile(raw) ? raw : void 0;
+}
+function resolveGlobalProfile(home) {
+  return profileOf(readConfig(globalConfigPath(home))) ?? DEFAULT_PROFILE;
+}
+function resolveProfile(projectDir, home, recorded) {
+  return profileOf(readConfig(projectConfigPath(projectDir))) ?? recorded ?? resolveGlobalProfile(home);
+}
+function mergeProfile(path, profile) {
+  const existing = (existsSync15(path) ? readConfig(path) : null) ?? {};
+  const next = { ...existing, profile };
+  mkdirSync9(dirname9(path), { recursive: true });
+  writeFileSync10(path, JSON.stringify(next, null, 2) + "\n");
+}
+function writeGlobalProfile(home, profile) {
+  mergeProfile(globalConfigPath(home), profile);
+}
+function writeProjectProfile(projectDir, profile) {
+  mergeProfile(projectConfigPath(projectDir), profile);
+}
+
+// src/config/agents.ts
+import { existsSync as existsSync16, mkdirSync as mkdirSync10, readFileSync as readFileSync16, writeFileSync as writeFileSync11 } from "node:fs";
+import { dirname as dirname10 } from "node:path";
 
 // src/launch/claudeSession.ts
 var CLAUDE_PERMISSION_MODE = "auto";
@@ -5623,10 +5675,10 @@ function agentSession(id) {
 }
 
 // src/config/agents.ts
-function readConfig(path) {
-  if (!existsSync15(path)) return null;
+function readConfig2(path) {
+  if (!existsSync16(path)) return null;
   try {
-    const parsed = JSON.parse(readFileSync15(path, "utf8"));
+    const parsed = JSON.parse(readFileSync16(path, "utf8"));
     return parsed && typeof parsed === "object" ? parsed : null;
   } catch {
     return null;
@@ -5642,8 +5694,8 @@ function agentsSection(config) {
   return out2;
 }
 function resolveAgents(projectDir, home) {
-  const global = agentsSection(readConfig(globalConfigPath(home)));
-  const project = agentsSection(readConfig(projectConfigPath(projectDir)));
+  const global = agentsSection(readConfig2(globalConfigPath(home)));
+  const project = agentsSection(readConfig2(projectConfigPath(projectDir)));
   const builder = project.builder ?? global.builder ?? DEFAULT_AGENT;
   return {
     builder,
@@ -5654,11 +5706,11 @@ function resolveAgents(projectDir, home) {
   };
 }
 function mergeAgents(path, patch) {
-  const existing = (existsSync15(path) ? readConfig(path) : null) ?? {};
+  const existing = (existsSync16(path) ? readConfig2(path) : null) ?? {};
   const current = agentsSection(existing);
   const next = { ...existing, agents: { ...current, ...patch } };
-  mkdirSync9(dirname9(path), { recursive: true });
-  writeFileSync10(path, JSON.stringify(next, null, 2) + "\n");
+  mkdirSync10(dirname10(path), { recursive: true });
+  writeFileSync11(path, JSON.stringify(next, null, 2) + "\n");
 }
 function writeGlobalAgents(home, patch) {
   mergeAgents(globalConfigPath(home), patch);
@@ -5669,8 +5721,8 @@ function writeProjectAgents(projectDir, patch) {
 
 // src/initiatives/verify.ts
 import { spawnSync as spawnSync6 } from "node:child_process";
-import { readFileSync as readFileSync16, existsSync as existsSync16, readdirSync as readdirSync8 } from "node:fs";
-import { dirname as dirname10, join as join17, resolve as resolve6 } from "node:path";
+import { readFileSync as readFileSync17, existsSync as existsSync17, readdirSync as readdirSync8 } from "node:fs";
+import { dirname as dirname11, join as join17, resolve as resolve6 } from "node:path";
 var STANDARD_GATES = ["typecheck", "lint", "test", "build"];
 function planVerify(scripts = {}) {
   if (scripts.verify) {
@@ -5707,12 +5759,16 @@ function findTestFile(root) {
   }
   return false;
 }
+function gateTimeoutMs(env = process.env) {
+  const n = Number(env.GENESIS_VERIFY_TIMEOUT_MS);
+  return Number.isFinite(n) && n > 0 ? n : 30 * 6e4;
+}
 var nodeVerifyIo = {
   readPkg(dir) {
     const p = join17(dir, "package.json");
-    if (!existsSync16(p)) return null;
+    if (!existsSync17(p)) return null;
     try {
-      const pkg = JSON.parse(readFileSync16(p, "utf8"));
+      const pkg = JSON.parse(readFileSync17(p, "utf8"));
       return pkg.scripts ?? {};
     } catch {
       return null;
@@ -5720,12 +5776,12 @@ var nodeVerifyIo = {
   },
   depsMissing(dir) {
     try {
-      const pkg = JSON.parse(readFileSync16(join17(dir, "package.json"), "utf8"));
+      const pkg = JSON.parse(readFileSync17(join17(dir, "package.json"), "utf8"));
       const declared = Object.keys(pkg.dependencies ?? {}).length + Object.keys(pkg.devDependencies ?? {}).length > 0;
       if (!declared) return false;
-      for (let d = resolve6(dir); ; d = dirname10(d)) {
-        if (existsSync16(join17(d, "node_modules"))) return false;
-        if (dirname10(d) === d) return true;
+      for (let d = resolve6(dir); ; d = dirname11(d)) {
+        if (existsSync17(join17(d, "node_modules"))) return false;
+        if (dirname11(d) === d) return true;
       }
     } catch {
       return false;
@@ -5733,7 +5789,7 @@ var nodeVerifyIo = {
   },
   // stdio inherited so the loop and the human see the real failure output.
   run(script, dir) {
-    return spawnSync6("npm", ["run", script], { cwd: dir, stdio: "inherit" }).status;
+    return spawnSync6("npm", ["run", script], { cwd: dir, stdio: "inherit", timeout: gateTimeoutMs() }).status;
   },
   hasTestFiles: findTestFile
 };
@@ -5792,7 +5848,7 @@ function renderVerify(r) {
 
 // src/initiatives/loop.ts
 import { spawn as spawn3, spawnSync as spawnSync8 } from "node:child_process";
-import { existsSync as existsSync17, symlinkSync } from "node:fs";
+import { existsSync as existsSync18, symlinkSync } from "node:fs";
 import { join as join18 } from "node:path";
 
 // src/initiatives/review.ts
@@ -5833,7 +5889,12 @@ function parseFindingsStrict(text2) {
   return { ok: true, findings };
 }
 async function runReview(cwd2, io) {
-  const diff = io.diff(cwd2);
+  let diff;
+  try {
+    diff = io.diff(cwd2);
+  } catch (e) {
+    return erroredReview(errText(e));
+  }
   if (!diff.trim()) {
     return { ran: false, ok: true, findings: [], mustFix: 0, reason: t("reports.review.noChanges") };
   }
@@ -5870,10 +5931,24 @@ Return ONLY a JSON array of findings (no prose), each: {"severity": "must-fix"|"
 var reviewPrompt = (diff) => `${REVIEW_PROMPT}
 
 ${fenceUntrusted("diff", diff)}`;
+var GIT_MAX_BUFFER = 64 * 1024 * 1024;
+var GIT_TIMEOUT_MS = 6e4;
+function runGit(args, cwd2, okStatuses = [0]) {
+  const r = spawnSync7("git", args, { cwd: cwd2, encoding: "utf8", maxBuffer: GIT_MAX_BUFFER, timeout: GIT_TIMEOUT_MS });
+  if (r.error) {
+    const code = r.error.code;
+    throw new Error(`git ${args[0]} failed: ${code === "ENOBUFS" ? "diff larger than the review buffer" : code === "ETIMEDOUT" ? "timed out" : r.error.message}`);
+  }
+  if (r.signal) throw new Error(`git ${args[0]} was killed (${r.signal})`);
+  if (r.status === null || !okStatuses.includes(r.status)) {
+    throw new Error(`git ${args[0]} exited ${r.status}: ${(r.stderr ?? "").trim().slice(0, 300)}`);
+  }
+  return r.stdout ?? "";
+}
 function changeDiff(cwd2) {
-  const tracked = spawnSync7("git", ["diff", "HEAD", "--no-color"], { cwd: cwd2, encoding: "utf8" }).stdout ?? "";
-  const untracked = (spawnSync7("git", ["ls-files", "-o", "--exclude-standard"], { cwd: cwd2, encoding: "utf8" }).stdout ?? "").split("\n").filter(Boolean);
-  const added = untracked.map((f) => spawnSync7("git", ["diff", "--no-index", "--no-color", "--", "/dev/null", f], { cwd: cwd2, encoding: "utf8" }).stdout ?? "");
+  const tracked = runGit(["diff", "HEAD", "--no-color"], cwd2);
+  const untracked = runGit(["ls-files", "-o", "--exclude-standard"], cwd2).split("\n").filter(Boolean);
+  const added = untracked.map((f) => runGit(["diff", "--no-index", "--no-color", "--", "/dev/null", f], cwd2, [0, 1]));
   return [tracked, ...added].filter((d) => d.trim()).join("\n");
 }
 function nodeReviewIo(reviewerCmd, critic = "claude") {
@@ -5981,7 +6056,7 @@ function nodeLoopIo(dir, agentCmd, reviewerCmd, agents = { builder: "claude", cr
     linkDeps(absPath) {
       const src = join18(dir, "node_modules");
       const dst = join18(absPath, "node_modules");
-      if (existsSync17(src) && !existsSync17(dst)) {
+      if (existsSync18(src) && !existsSync18(dst)) {
         try {
           symlinkSync(src, dst, "dir");
         } catch {
@@ -6014,7 +6089,7 @@ Follow AGENTS.md. When done, self-verify with: npm run genesis -- verify`;
 
 // src/initiatives/judge.ts
 import { createHash as createHash8 } from "node:crypto";
-import { existsSync as existsSync18, readFileSync as readFileSync17, readdirSync as readdirSync9 } from "node:fs";
+import { existsSync as existsSync19, readFileSync as readFileSync18, readdirSync as readdirSync9 } from "node:fs";
 import { join as join19 } from "node:path";
 var SEVERITY_SYNONYMS2 = {
   critical: "critical",
@@ -6033,15 +6108,15 @@ var SEVERITY_SYNONYMS2 = {
 var coerceSeverity2 = (s) => SEVERITY_SYNONYMS2[String(s ?? "").trim().toLowerCase()] ?? "medium";
 var pad = (n) => String(n).padStart(2, "0");
 function canonicalFiles(dir) {
-  const top = ["loop-contract.md", "proposal.md", "tasks.md", "state.yaml"].filter((f) => existsSync18(join19(dir, f)));
+  const top = ["loop-contract.md", "proposal.md", "tasks.md", "state.yaml"].filter((f) => existsSync19(join19(dir, f)));
   const specsDir = join19(dir, "specs");
-  const specs = existsSync18(specsDir) ? readdirSync9(specsDir).filter((n) => n.endsWith(".md")).sort().map((n) => `specs/${n}`) : [];
+  const specs = existsSync19(specsDir) ? readdirSync9(specsDir).filter((n) => n.endsWith(".md")).sort().map((n) => `specs/${n}`) : [];
   return [...top, ...specs];
 }
 function snapshot(dir) {
   const h = createHash8("sha256");
   for (const rel of canonicalFiles(dir)) h.update(`${rel}
-${readFileSync17(join19(dir, rel), "utf8")}
+${readFileSync18(join19(dir, rel), "utf8")}
 `);
   return h.digest("hex");
 }
@@ -6082,7 +6157,7 @@ function computeVerdict(findings) {
 }
 async function runJudge(openspecDir2, id, io) {
   const dir = join19(openspecDir2, "changes", id);
-  if (!existsSync18(dir)) {
+  if (!existsSync19(dir)) {
     return { ran: false, verdict: "FAIL", findings: [], snapshot: "", preflightOk: false, reason: t("reports.judge.noSuchInitiative", { id }) };
   }
   const snap = snapshot(dir);
@@ -6145,7 +6220,7 @@ function nodeJudgeIo(reviewerCmd, critic = "claude") {
   return {
     packageText(dir) {
       return canonicalFiles(dir).map((rel) => `=== ${rel} ===
-${readFileSync17(join19(dir, rel), "utf8")}`).join("\n\n");
+${readFileSync18(join19(dir, rel), "utf8")}`).join("\n\n");
     },
     async judge(packageText, dir) {
       const prompt = judgePrompt(packageText);
@@ -6381,7 +6456,7 @@ function cardPrompt(d, feedback) {
 }
 
 // src/initiatives/ingest.ts
-import { existsSync as existsSync19, mkdirSync as mkdirSync10, writeFileSync as writeFileSync11 } from "node:fs";
+import { existsSync as existsSync20, mkdirSync as mkdirSync11, writeFileSync as writeFileSync12 } from "node:fs";
 import { join as join20 } from "node:path";
 var NotBuildEligibleError = class extends Error {
   constructor(eligibility) {
@@ -6400,13 +6475,13 @@ function ingestSpec(openspecDir2, spec, opts) {
   if (!eligibility.eligible) throw new NotBuildEligibleError(eligibility);
   const id = initiativeId(spec);
   const dir = join20(openspecDir2, "changes", id);
-  if (existsSync19(dir)) throw new Error(t("helper.ingest.exists", { id }));
+  if (existsSync20(dir)) throw new Error(t("helper.ingest.exists", { id }));
   const title = spec.feature.name;
   const specsDir = join20(dir, "specs");
-  mkdirSync10(specsDir, { recursive: true });
+  mkdirSync11(specsDir, { recursive: true });
   const files = [];
   const write = (rel, body) => {
-    writeFileSync11(join20(dir, rel), body);
+    writeFileSync12(join20(dir, rel), body);
     files.push(rel);
   };
   write("state.yaml", renderStateYaml({ id, title, updated: opts.updated }));
@@ -6467,12 +6542,12 @@ function out(msg) {
   process.stdout.write(msg.endsWith("\n") ? msg : msg + "\n");
 }
 function resetDesignDir(designDir) {
-  if (!existsSync20(designDir)) return;
+  if (!existsSync21(designDir)) return;
   const manifest = join21(designDir, MANIFEST_NAME);
-  const keep = existsSync20(manifest) ? readFileSync18(manifest) : null;
+  const keep = existsSync21(manifest) ? readFileSync19(manifest) : null;
   rmSync4(designDir, { recursive: true, force: true });
-  mkdirSync11(designDir, { recursive: true });
-  if (keep) writeFileSync12(manifest, keep);
+  mkdirSync12(designDir, { recursive: true });
+  if (keep) writeFileSync13(manifest, keep);
 }
 function requireTerminal(action) {
   if (process.stdin.isTTY) return;
@@ -6495,6 +6570,17 @@ async function humanSign(kind, id, review, gate = "") {
     process.exit(0);
   }
   return name;
+}
+async function recordSigned(openspecDir2, cwd2, fields, apply) {
+  try {
+    const prepared = await prepareSignature(openspecDir2, cwd2, fields);
+    const message = apply();
+    prepared?.commit();
+    out(message);
+  } catch (e) {
+    out(errText(e));
+    process.exit(1);
+  }
 }
 function rawKeyIo() {
   const stdin = process.stdin;
@@ -6594,15 +6680,10 @@ async function main() {
       process.exit(1);
     }
     const by = await humanSign("waive", id, `openspec/changes/${id}/proposal.md`, "design");
-    try {
-      const prepared = await prepareSignature(openspecDir, cwd, { kind: "design-waive", id, by, at: today, reason });
+    await recordSigned(openspecDir, cwd, { kind: "design-waive", id, by, at: today, reason }, () => {
       approveGate(openspecDir, id, "design", { by, at: today }, "waived", reason);
-      prepared?.commit();
-      out(t("helper.gateWaive.recorded", { by, date: today, reason }));
-    } catch (e) {
-      out(errText(e));
-      process.exit(1);
-    }
+      return t("helper.gateWaive.recorded", { by, date: today, reason });
+    });
     return;
   }
   if (command === "gate" && sub === "request-changes") {
@@ -6636,15 +6717,10 @@ async function main() {
       process.exit(1);
     }
     const by = await humanSign("accept", id, `openspec/changes/${id}/proposal.md`);
-    try {
-      const prepared = await prepareSignature(openspecDir, cwd, { kind: "infra-accept", id, by, at: today });
+    await recordSigned(openspecDir, cwd, { kind: "infra-accept", id, by, at: today }, () => {
       acceptInfra(openspecDir, id, { by, at: today });
-      prepared?.commit();
-      out(t("helper.infraAccept.recorded", { by, date: today }));
-    } catch (e) {
-      out(errText(e));
-      process.exit(1);
-    }
+      return t("helper.infraAccept.recorded", { by, date: today });
+    });
     return;
   }
   if (command === "agent" && sub === "set") {
@@ -6667,6 +6743,29 @@ async function main() {
       out(t("helper.agent.global", { role, agent: agentIdArg }));
     }
     return;
+  }
+  if (command === "profile") {
+    if (sub === "set") {
+      const value = argv[2];
+      if (!isProfile(value)) {
+        out(t("helper.profile.unknown", { profile: String(value), profiles: PROFILES.join("|") }));
+        process.exit(1);
+      }
+      if (argv.includes("--project")) {
+        writeProjectProfile(cwd, value);
+        out(t("helper.profile.project", { profile: value }));
+      } else {
+        writeGlobalProfile(homedir5(), value);
+        out(t("helper.profile.global", { profile: value }));
+      }
+      return;
+    }
+    if (sub === void 0) {
+      out(t("helper.profile.show", { profile: resolveProfile(cwd, homedir5()), global: resolveGlobalProfile(homedir5()) }));
+      return;
+    }
+    out(t("helper.profile.usage", { profiles: PROFILES.join("|") }));
+    process.exit(1);
   }
   if (command === "design" && sub === "update") {
     const json = argv.includes("--json");
@@ -6725,7 +6824,7 @@ async function main() {
     }
     let pages;
     try {
-      const parsed = JSON.parse(readFileSync18(0, "utf8"));
+      const parsed = JSON.parse(readFileSync19(0, "utf8"));
       const list = parsed?.pages;
       if (!Array.isArray(list)) throw new Error(t("helper.design.pull.expected"));
       pages = list.map((p) => {
@@ -6786,7 +6885,7 @@ ${renderDesignAudit(findings)}`);
     let cache;
     let prior;
     try {
-      const saved = JSON.parse(readFileSync18(cachePath, "utf8"));
+      const saved = JSON.parse(readFileSync19(cachePath, "utf8"));
       if (saved.promptVersion === ENRICH_PROMPT_VERSION && saved.entries) prior = saved.entries;
     } catch {
     }
@@ -6810,9 +6909,9 @@ ${renderDesignAudit(findings)}`);
       out(t(built.failed.length ? "helper.checkKey.lineFailed" : "helper.checkKey.line", counts));
       for (const f of built.failed) out(t("helper.checkKey.failedItem", { id: f.id, reason: f.reason }));
     }
-    mkdirSync11(docsDir, { recursive: true });
-    writeFileSync12(join21(docsDir, "HOW-IT-WORKS.md"), renderHowItWorks(basename(cwd), decisions, cache, checkpointMap(key)));
-    if (cache) writeFileSync12(cachePath, `${JSON.stringify({ promptVersion: ENRICH_PROMPT_VERSION, entries: cache }, null, 2)}
+    mkdirSync12(docsDir, { recursive: true });
+    writeFileSync13(join21(docsDir, "HOW-IT-WORKS.md"), renderHowItWorks(basename(cwd), decisions, cache, checkpointMap(key)));
+    if (cache) writeFileSync13(cachePath, `${JSON.stringify({ promptVersion: ENRICH_PROMPT_VERSION, entries: cache }, null, 2)}
 `);
     out(tn("helper.howItWorks.written", decisions.length));
     process.exit(0);
@@ -6844,7 +6943,7 @@ ${renderDesignAudit(findings)}`);
         out(t("helper.signing.usage"));
         process.exit(1);
       }
-      if (!existsSync20(join21(openspecDir, "changes", target, "state.yaml"))) {
+      if (!existsSync21(join21(openspecDir, "changes", target, "state.yaml"))) {
         out(t("helper.seal.noInitiative", { id: target }));
         process.exit(1);
       }
@@ -6870,7 +6969,7 @@ ${renderDesignAudit(findings)}`);
       out(t("helper.seal.usage"));
       process.exit(1);
     }
-    if (!existsSync20(join21(openspecDir, "changes", sub, "state.yaml"))) {
+    if (!existsSync21(join21(openspecDir, "changes", sub, "state.yaml"))) {
       out(t("helper.seal.noInitiative", { id: sub }));
       process.exit(1);
     }
@@ -6962,7 +7061,7 @@ ${renderDesignAudit(findings)}`);
     const cachePath = join21(dir, ".cache.json");
     let prior = {};
     try {
-      const saved = JSON.parse(readFileSync18(cachePath, "utf8"));
+      const saved = JSON.parse(readFileSync19(cachePath, "utf8"));
       const version = saved.promptVersion ?? 1;
       const entries = saved.promptVersion === void 0 ? saved : saved.entries ?? {};
       if (version === CARD_PROMPT_VERSION) prior = entries;
@@ -6973,16 +7072,16 @@ ${renderDesignAudit(findings)}`);
     out(modelCalls(r));
     for (const f of r.failed) out(t("helper.calls.failedItem", { id: f.id, reason: f.reason }));
     const existing = {};
-    for (const name of existsSync20(dir) ? readdirSync10(dir) : []) {
-      if (name.endsWith(".md")) existing[name] = readFileSync18(join21(dir, name), "utf8");
+    for (const name of existsSync21(dir) ? readdirSync10(dir) : []) {
+      if (name.endsWith(".md")) existing[name] = readFileSync19(join21(dir, name), "utf8");
     }
     const plan = planDrafts(basename(cwd), decisions, r.cache, existing);
-    mkdirSync11(dir, { recursive: true });
+    mkdirSync12(dir, { recursive: true });
     for (const p of plan) {
-      if (p.action !== "kept") writeFileSync12(join21(dir, p.file), p.content);
+      if (p.action !== "kept") writeFileSync13(join21(dir, p.file), p.content);
       out(t("helper.draft.file", { action: t(`helper.draft.action.${p.action}`), file: p.file }));
     }
-    writeFileSync12(cachePath, `${JSON.stringify({ promptVersion: CARD_PROMPT_VERSION, entries: r.cache }, null, 2)}
+    writeFileSync13(cachePath, `${JSON.stringify({ promptVersion: CARD_PROMPT_VERSION, entries: r.cache }, null, 2)}
 `);
     out(tn("helper.draft.summary", plan.length));
     process.exit(0);
@@ -7015,11 +7114,11 @@ ${renderDesignAudit(findings)}`);
         return found;
       };
       const extra = argv.flatMap((a, i) => a === "--source" && argv[i + 1] ? [argv[i + 1]] : []);
-      const sources = [.../* @__PURE__ */ new Set([...defaults, ...walk(join21(openspecDir, "changes")).map((p) => p.slice(cwd.length + 1)), ...extra])].filter((f) => existsSync20(join21(cwd, f)));
+      const sources = [.../* @__PURE__ */ new Set([...defaults, ...walk(join21(openspecDir, "changes")).map((p) => p.slice(cwd.length + 1)), ...extra])].filter((f) => existsSync21(join21(cwd, f)));
       const CAP = 15e4;
       let used = 0;
       const files = sources.map((f) => {
-        const body = readFileSync18(join21(cwd, f), "utf8");
+        const body = readFileSync19(join21(cwd, f), "utf8");
         const room = Math.max(0, CAP - used);
         used += Math.min(body.length, room);
         return { path: f, body: body.slice(0, room), truncated: body.length > room };
@@ -7044,9 +7143,9 @@ ${renderDesignAudit(findings)}`);
       const checked = verifyCandidates(candidates, cwd, files.map((f) => f.path));
       const kept = checked.kept;
       const dropped = [...unusable, ...checked.dropped];
-      mkdirSync11(join21(cwd, "docs"), { recursive: true });
-      writeFileSync12(proposalMd, renderProposal2(basename(cwd), kept, dropped, files.map((f) => f.path)));
-      writeFileSync12(proposalJson, `${JSON.stringify({ into, sources: files.map((f) => f.path), candidates: kept }, null, 2)}
+      mkdirSync12(join21(cwd, "docs"), { recursive: true });
+      writeFileSync13(proposalMd, renderProposal2(basename(cwd), kept, dropped, files.map((f) => f.path)));
+      writeFileSync13(proposalJson, `${JSON.stringify({ into, sources: files.map((f) => f.path), candidates: kept }, null, 2)}
 `);
       out(tn("helper.backfill.proposed", kept.length, { dropped: dropped.length }));
       process.exit(0);
@@ -7054,7 +7153,7 @@ ${renderDesignAudit(findings)}`);
     if (sub2 === "apply") {
       let saved;
       try {
-        saved = JSON.parse(readFileSync18(proposalJson, "utf8"));
+        saved = JSON.parse(readFileSync19(proposalJson, "utf8"));
       } catch {
         out(t("helper.backfill.noProposal"));
         process.exit(1);
@@ -7096,11 +7195,11 @@ ${renderDesignAudit(findings)}`);
     let hash = sourcesHash(cwd, []);
     if (!argv.includes("--no-llm")) {
       const extra = argv.flatMap((a, i) => a === "--source" && argv[i + 1] ? [argv[i + 1]] : []);
-      const used = [.../* @__PURE__ */ new Set(["README.md", ...extra])].filter((f) => existsSync20(join21(cwd, f)));
+      const used = [.../* @__PURE__ */ new Set(["README.md", ...extra])].filter((f) => existsSync21(join21(cwd, f)));
       hash = sourcesHash(cwd, used);
       let cached;
       try {
-        const saved = JSON.parse(readFileSync18(cachePath, "utf8"));
+        const saved = JSON.parse(readFileSync19(cachePath, "utf8"));
         if (saved.promptVersion === MANUAL_PROMPT_VERSION && saved.sourcesHash === hash) {
           const v = verifyManual(parseManualExtract(saved.extract), cwd, used);
           if (v.dropped.length === 0) cached = v.kept;
@@ -7114,7 +7213,7 @@ ${renderDesignAudit(findings)}`);
         const CAP = 15e4;
         let room = CAP;
         const files = used.map((f) => {
-          const body = readFileSync18(join21(cwd, f), "utf8").slice(0, room);
+          const body = readFileSync19(join21(cwd, f), "utf8").slice(0, room);
           room -= body.length;
           return { path: f, body };
         });
@@ -7136,14 +7235,14 @@ ${renderDesignAudit(findings)}`);
         extract = v.kept;
         for (const d of v.dropped) out(t("helper.manual.dropped", { section: d.section, reason: d.reason }));
         out(tn("helper.manual.generated", v.dropped.length));
-        mkdirSync11(docsDir, { recursive: true });
-        writeFileSync12(cachePath, `${JSON.stringify({ promptVersion: MANUAL_PROMPT_VERSION, sources: used, sourcesHash: hash, extract }, null, 2)}
+        mkdirSync12(docsDir, { recursive: true });
+        writeFileSync13(cachePath, `${JSON.stringify({ promptVersion: MANUAL_PROMPT_VERSION, sources: used, sourcesHash: hash, extract }, null, 2)}
 `);
       }
     }
     if (argv.includes("--no-llm")) {
       try {
-        const saved = JSON.parse(readFileSync18(cachePath, "utf8"));
+        const saved = JSON.parse(readFileSync19(cachePath, "utf8"));
         const h = sourcesHash(cwd, saved.sources ?? []);
         if (saved.promptVersion === MANUAL_PROMPT_VERSION && h === saved.sourcesHash) {
           const v = verifyManual(parseManualExtract(saved.extract), cwd, saved.sources);
@@ -7155,8 +7254,8 @@ ${renderDesignAudit(findings)}`);
       } catch {
       }
     }
-    mkdirSync11(docsDir, { recursive: true });
-    writeFileSync12(join21(docsDir, "MANUAL.md"), renderManual(basename(cwd), decisions, extract, hash));
+    mkdirSync12(docsDir, { recursive: true });
+    writeFileSync13(join21(docsDir, "MANUAL.md"), renderManual(basename(cwd), decisions, extract, hash));
     out(t("helper.manual.written"));
     process.exit(0);
   }
@@ -7177,11 +7276,11 @@ ${renderDesignAudit(findings)}`);
     const concurrency = takeFlag("--concurrency") ? Number(takeFlag("--concurrency")) : void 0;
     const tasksFile = flags2.find((f) => !f.startsWith("--") && f !== agentCmd && f !== reviewerCmd && f !== String(concurrency)) ?? ".genesis/loop.tasks";
     const abs = isAbsolute4(tasksFile) ? tasksFile : join21(cwd, tasksFile);
-    if (!existsSync20(abs)) {
+    if (!existsSync21(abs)) {
       out(t("helper.loop.noFile", { file: tasksFile }));
       process.exit(1);
     }
-    const tasks = parseTasks(readFileSync18(abs, "utf8"));
+    const tasks = parseTasks(readFileSync19(abs, "utf8"));
     if (tasks.length === 0) {
       out(t("helper.loop.noTasks", { file: tasksFile }));
       process.exit(1);
@@ -7200,11 +7299,11 @@ ${renderDesignAudit(findings)}`);
       process.exit(1);
     }
     const abs = isAbsolute4(specPath) ? specPath : join21(cwd, specPath);
-    if (!existsSync20(abs)) {
+    if (!existsSync21(abs)) {
       out(t("helper.ingest.noFile", { path: specPath }));
       process.exit(1);
     }
-    const sourceJson = readFileSync18(abs, "utf8");
+    const sourceJson = readFileSync19(abs, "utf8");
     let parsed;
     try {
       parsed = JSON.parse(sourceJson);
@@ -7230,15 +7329,10 @@ ${renderDesignAudit(findings)}`);
     const current = readBoard(openspecDir).find((r) => r.id === id)?.infraScope ?? "none";
     if (isInfraLowering(current, gate)) {
       const by = await humanSign("lower", id, `openspec/changes/${id}/proposal.md`);
-      try {
-        const prepared = await prepareSignature(openspecDir, cwd, { kind: "infra-lower", id, by, at: today, scope: gate });
+      await recordSigned(openspecDir, cwd, { kind: "infra-lower", id, by, at: today, scope: gate }, () => {
         setInfra(openspecDir, id, gate, { by, at: today });
-        prepared?.commit();
-        out(infraSetMessage(id, gate));
-      } catch (e) {
-        out(errText(e));
-        process.exit(1);
-      }
+        return infraSetMessage(id, gate);
+      });
       return;
     }
   }

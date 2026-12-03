@@ -211,6 +211,98 @@ export function pushVerdict(push) {
   return null
 }
 
+// --- commit hooks -------------------------------------------------------------------------------
+
+/** `git commit` options whose value is the next word (or the rest of a short bundle, `-mfoo`). */
+const COMMIT_LONG_WITH_VALUE = new Set([
+  '--message', '--file', '--author', '--date', '--template', '--reuse-message', '--reedit-message',
+  '--fixup', '--squash', '--cleanup', '--pathspec-from-file', '--trailer',
+])
+/** Short options that must be followed by a value. */
+const COMMIT_SHORT_WITH_VALUE = new Set(['m', 'F', 'C', 'c', 't'])
+/** Short options whose value, if any, is attached (`-S<keyid>`, `-u<mode>`): nothing after them is a flag. */
+const COMMIT_SHORT_OPTIONAL_VALUE = new Set(['S', 'u'])
+const MERGE_LONG_WITH_VALUE = new Set(['--message', '--file', '--strategy', '--strategy-option', '--into-name', '--cleanup'])
+
+const HOOK_SKIP_REASON =
+  'skipping the commit hooks (--no-verify) switches off the secret scan Genesis runs on every commit; ask the person to do it themselves if it is really needed'
+const HOOKS_PATH_REASON =
+  'changing where git looks for hooks (core.hooksPath) would switch off the commit-time secret scan; ask the person to do it themselves if it is really needed'
+
+/** Does `--no-verify`, or any unique abbreviation of it that git accepts, spell this word? @param {string} word */
+function isNoVerify(word) {
+  return word.startsWith('--no-v') && '--no-verify'.startsWith(word)
+}
+
+/**
+ * Is the commit skipping its hooks? Reads the arguments the way git does: a word that is the VALUE of
+ * `-m` / `--message` / ... is a message, not a flag, so `git commit -m "--no-verify"` and `-m "-n"` are fine.
+ * `-n` means no-verify on `commit` only (on `merge` it means no diffstat). @param {string[]} rest @param {boolean} isCommit
+ */
+function skipsHooks(rest, isCommit) {
+  const longWithValue = isCommit ? COMMIT_LONG_WITH_VALUE : MERGE_LONG_WITH_VALUE
+  for (let i = 0; i < rest.length; i++) {
+    const word = rest[i]
+    if (word === '--') break
+    if (word.startsWith('--')) {
+      if (isNoVerify(word)) return true
+      if (!word.includes('=') && longWithValue.has(word)) i++
+      continue
+    }
+    if (isCommit && /^-[A-Za-z]+$/.test(word)) {
+      for (let j = 1; j < word.length; j++) {
+        const ch = word[j]
+        if (ch === 'n') return true
+        if (COMMIT_SHORT_OPTIONAL_VALUE.has(ch)) break
+        if (COMMIT_SHORT_WITH_VALUE.has(ch)) {
+          if (j === word.length - 1) i++ // the value is the next word
+          break
+        }
+      }
+    }
+  }
+  return false
+}
+
+const GIT_CONFIG_READ_FLAGS = new Set(['--get', '--get-all', '--get-regexp', '--get-urlmatch', '--list', '-l', '--show-origin', '--show-scope', '--name-only'])
+const GIT_CONFIG_WRITE_FLAGS = new Set(['--unset', '--unset-all', '--replace-all', '--add', '--edit', '-e', '--rename-section', '--remove-section'])
+const HOOKS_PATH_KEY = /^core\.hookspath$/i
+
+/**
+ * Is a command taking the commit hooks out of play: a commit that skips them, or a change of
+ * `core.hooksPath` (a `-c` / `--config-env` for one command, or `git config` for good)? Reading the
+ * setting is fine. Returns the reason, or null. This is a speed bump for an agent, not a lock: a direct
+ * edit of `.git/config` is not covered, and the push-time secret scan is still the backstop.
+ * @param {string} cmd @returns {string | null}
+ */
+export function hookBypassReason(cmd) {
+  for (const segment of splitSegments(cmd)) {
+    const { program, args } = programAndArgs(tokenize(segment))
+    if (baseName(program) !== 'git') continue
+    let i = 0
+    while (i < args.length && args[i].startsWith('-')) {
+      const opt = args[i]
+      let config = ''
+      if (opt === '-c' || opt === '--config-env') config = args[i + 1] ?? ''
+      else if (opt.startsWith('--config-env=')) config = opt.slice('--config-env='.length)
+      if (HOOKS_PATH_KEY.test(config.split('=')[0])) return HOOKS_PATH_REASON
+      i += GIT_OPTS_WITH_VALUE.has(opt) || opt === '--config-env' ? 2 : 1
+    }
+    const sub = args[i] ?? ''
+    const rest = args.slice(i + 1)
+    if (sub === 'commit' || sub === 'merge') {
+      if (skipsHooks(rest, sub === 'commit')) return HOOK_SKIP_REASON
+    } else if (sub === 'config') {
+      if (rest.some((w) => GIT_CONFIG_READ_FLAGS.has(w))) continue
+      const operands = rest.filter((w) => !w.startsWith('-'))
+      const touchesHooksPath = operands.some((w) => HOOKS_PATH_KEY.test(w))
+      // `git config core.hooksPath` with nothing after the key only reads it.
+      if (touchesHooksPath && (operands.length >= 2 || rest.some((w) => GIT_CONFIG_WRITE_FLAGS.has(w)))) return HOOKS_PATH_REASON
+    }
+  }
+  return null
+}
+
 /**
  * What a push would send, as git arguments: every commit reachable from the pushed tips and not yet on any
  * remote. With no remote at all this is the whole history, so an unknown range can no longer fail open.
