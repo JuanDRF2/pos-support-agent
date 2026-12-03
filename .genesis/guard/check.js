@@ -47,6 +47,10 @@ try {
   if (!findPush('bash -c "git push origin main"')) failClosed('self-test: a push inside bash -c was not recognised')
   if (scanForSecrets('key=' + 'AKIA' + 'ABCDEFGHIJKLMNOP').length === 0) failClosed('self-test: the secret scan found nothing in an AWS key shape')
   if (sensitiveFiles(['.env']).length !== 1) failClosed('self-test: .env was not recognised as a sensitive file')
+  const mcp = (/** @type {string} */ tool_name, /** @type {object} */ tool_input) => decide({ tool_name, tool_input })
+  if (mcp('mcp__x__delete_thing', {})?.action !== 'block') failClosed('self-test: an MCP "delete" tool was not blocked')
+  if (mcp('mcp__x__execute_sql', { query: 'drop table t' })?.action !== 'block') failClosed('self-test: an MCP "drop table" was not blocked')
+  if (mcp('mcp__x__merge_pull_request', {})?.action !== 'ask') failClosed('self-test: an MCP write tool did not ask')
 } catch (e) {
   failClosed(`self-test threw: ${String(e && /** @type {any} */ (e).message).slice(0, 120)}`)
 }
@@ -214,6 +218,10 @@ function main() {
     )
     process.exit(0)
   }
+
+  // An MCP call that passed: say nothing, in every mode. The explicit allow below exists for the unattended loop's
+  // shell commands, and it rewrites the input to carry a `command` field, which would corrupt another tool's arguments.
+  if (typeof payload.tool_name === 'string' && payload.tool_name.startsWith('mcp__')) process.exit(0)
 
   // allow: the guard has no objection. It says NOTHING, so Claude Code's own permission flow decides
   // (the allow-list in settings for routine commands, a question for anything else). Emitting
