@@ -1,0 +1,4 @@
+#!/bin/sh
+# Genesis commit-time secret scan (git hook). The work is in pre-commit.js next to this file.
+# Fail-closed on purpose: if node cannot run the scan, the commit does not go through.
+exec node "$(dirname "$0")/pre-commit.js" "$@"

@@ -20,6 +20,7 @@
 import {
   parsePush as parsePushShell,
   pushVerdict,
+  hookBypassReason,
   readsSecretFile as readsSecretFileTokens,
   inlineSourceTouchesSecret,
   hiddenOrBulkReason,
@@ -785,6 +786,10 @@ export function decide(payload) {
   //    under any spelling (`git -C x push`, `git "push"`, `FOO=1 git push`).
   const pushCheck = pushVerdict(parsePushShell(command))
   if (pushCheck?.action === 'block') return { action: 'block', reason: pushCheck.reason }
+  //    Taking the commit hooks out of play (`--no-verify`, `core.hooksPath`) would switch off the
+  //    commit-time secret scan, so an agent may not do it. A person can, from their own terminal.
+  const hookBypass = hookBypassReason(command)
+  if (hookBypass) return { action: 'block', reason: hookBypass }
 
   // 1b. Infrastructure provisioning → a gate (ask), surfaced regardless of env. In autonomous
   //     mode it auto-approves so the IDE loop isn't blocked on a prompt.
