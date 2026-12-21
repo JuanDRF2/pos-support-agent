@@ -9,7 +9,6 @@
     "dev": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "genesis": "node .genesis/ledger/genesis.js",
     "ingest": "tsx src/rag/ingest.ts",
     "eval:fast": "tsx src/evals/run.ts --fast",
     "test": "npm run test:unit && tsx src/evals/run.ts --full",
