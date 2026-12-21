@@ -67,7 +67,7 @@ Settings are read from environment variables (names and safe defaults are in `.e
 | `npm run test:unit` | 104 unit tests (chunker, scorers, server rules, config...). | No |
 | `npm run eval:fast` | Retrieval eval, plus the refusals the threshold alone decides. | No |
 | `npm test` | Unit tests, then the **full eval** with the scorecard below. | Yes |
-| `npm run verify` | typecheck + lint + unit tests + `eval:fast` + build. This is what `genesis verify` runs. | No |
+| `npm run verify` | typecheck + lint + unit tests + `eval:fast` + build. This is the project's single check. | No |
 | `npx tsx src/agent/try.ts "question"` | Asks one question from the terminal. | Yes |
 
 `npm test` exits with an error if a category is under its pass mark **or if any category could not be fully scored** (for example, Ollama is not running). It never prints a made-up number: a category that could not run says `SKIPPED`.

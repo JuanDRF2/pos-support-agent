@@ -1,7 +1,7 @@
 # Well-Architected — Security
 
 Distilled from the AWS Well-Architected **Security** pillar, scoped to what
-matters for a Genesis project. Consult this whenever an initiative touches
+matters for a Lunigma project. Consult this whenever an initiative touches
 infrastructure or handles real data, before accepting the infra gate.
 
 ## Principles

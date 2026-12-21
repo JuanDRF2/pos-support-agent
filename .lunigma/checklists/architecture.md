@@ -1,7 +1,7 @@
 # Well-Architected — Architecture (Reliability + Performance)
 
 Distilled from the AWS Well-Architected **Reliability** and **Performance
-Efficiency** pillars, scoped to what matters for a Genesis project. Consult this
+Efficiency** pillars, scoped to what matters for a Lunigma project. Consult this
 whenever an initiative touches infrastructure or introduces a new system
 boundary, before accepting the infra gate.
 

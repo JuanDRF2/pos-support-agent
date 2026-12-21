@@ -1,7 +1,7 @@
 # Well-Architected — Cost
 
 Distilled from the AWS Well-Architected **Cost Optimization** pillar, scoped to
-what matters for a Genesis project. Consult this whenever an initiative touches
+what matters for a Lunigma project. Consult this whenever an initiative touches
 infrastructure, before accepting the infra gate.
 
 ## Principles

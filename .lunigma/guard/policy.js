@@ -1,14 +1,14 @@
 // @ts-check
 //
-// Genesis Guard — decision policy (brief §4.5).
+// Lunigma Guard — decision policy (brief §4.5).
 //
-// Shipped verbatim into generated projects as `.genesis/guard/policy.js` and
-// imported by `.genesis/guard/check.js`. It has NO dependencies beyond Node
-// builtins so it runs via `node .genesis/guard/check.js` with nothing installed.
+// Shipped verbatim into generated projects as `.lunigma/guard/policy.js` and
+// imported by `.lunigma/guard/check.js`. It has NO dependencies beyond Node
+// builtins so it runs via `node .lunigma/guard/check.js` with nothing installed.
 //
 // The POLICY (what counts as shared / risky / destructive) is a sensible generic
 // default — customize SHARED_HOST below for your own production domains. The
-// MECHANISM is Genesis's own, deliberately simple — no per-repo route-profile
+// MECHANISM is Lunigma's own, deliberately simple — no per-repo route-profile
 // system, so unknown targets default to "shared" and reads are allowed.
 //
 // Since 0.38 the hardening checks of the workspace guard lineage live next to this file in
@@ -25,13 +25,13 @@ import {
   readsSecretFile as readsSecretFileTokens,
   inlineSourceTouchesSecret,
   hiddenOrBulkReason,
+  silentGapReason,
   mentionsGuardPath,
   EXTRA_MUTATION_SIGNAL,
   inlineInterpreterTouchesGuard,
-  splitSegments,
-  tokenize,
-  programAndArgs,
+  nestedScripts,
 } from './hardening.js'
+import { msg, frag, short, snippet } from './messages.js'
 
 /**
  * @typedef {{ tool_name?: string, cwd?: string, permission_mode?: string, tool_input?: { command?: string | string[] } }} PreToolUsePayload
@@ -40,18 +40,22 @@ import {
  *   | {action:'block', reason:string, context?:string}} Decision
  */
 
-/** Surfaced when a command provisions/changes infrastructure — infra is a gate. */
+/**
+ * Surfaced when a command provisions/changes infrastructure — infra is a gate. These two constants are the English text: the
+ * guard says them in the person's language (`frag('infra.context')`, `frag('shared.context')` in messages.js), and the English
+ * there is kept identical to these.
+ */
 export const INFRA_GATE_MESSAGE = [
   'This provisions or changes infrastructure — infrastructure is always a gate.',
   '',
   'Before proceeding:',
-  '  1. Record the scope:  genesis infra set <initiative> <project|shared>',
-  '  2. If project-scoped, a human accepts it:  genesis infra accept <initiative>',
+  '  1. Note the scope: this project only, or shared infrastructure?',
+  '  2. If project-scoped, a human accepts it explicitly.',
   '  3. If it affects SHARED infrastructure (not only this project), STOP — a human',
   '     must proceed by hand and validate it with engineering first.',
   '',
   'Infra must follow AWS Well-Architected: cost, security, and architecture',
-  '(see .genesis/well-architected/). Confirm only if the infra gate is satisfied.',
+  '(see .lunigma/checklists/). Confirm only if the infra gate is satisfied.',
 ].join('\n')
 
 /** The confirmation format shown with every `ask` (brief §4.5). */
@@ -387,9 +391,11 @@ function isDangerousRmOperand(operand) {
  * `rm -rf` is only blocked when the target is dangerous (root, home, absolute,
  * wildcard, traversal). Project-local `rm -rf node_modules` stays allowed —
  * this reads the brief's "rm -rf → block" as "unambiguously destructive rm -rf".
+ * Returns the first dangerous operand as written (`''` when `rm -rf` names nothing at all), with where the `rm` starts, or null.
  * @param {string} cmd
+ * @returns {{ target: string, at: number } | null}
  */
-function isDangerousRmRf(cmd) {
+function dangerousRmRf(cmd) {
   const re = /\brm\b([^&|;\n]*)/gi
   let m
   while ((m = re.exec(cmd))) {
@@ -400,10 +406,28 @@ function isDangerousRmRf(cmd) {
     if (!/(?:^|\s)(?:-[a-z]*f[a-z]*|--force)(?=\s|$)/i.test(args)) continue
     const operands = args.replace(/(?:^|\s)-{1,2}[a-zA-Z]+/g, ' ').trim()
     const tokens = operands ? operands.split(/\s+/) : []
-    if (tokens.length === 0) return true
-    if (tokens.some(isDangerousRmOperand)) return true
+    if (tokens.length === 0) return { target: '', at: m.index }
+    const bad = tokens.find(isDangerousRmOperand)
+    if (bad !== undefined) return { target: bad, at: m.index }
   }
-  return false
+  return null
+}
+
+/** What an `rm -rf` operand points at, in words a person understands. @param {string} operand */
+function describeRmTarget(operand) {
+  const t = operand.replace(/["']/g, '')
+  if (!t) return frag('target.none')
+  /** @param {string} key */
+  const f = (key) => frag(key, { t })
+  if (t === '*' || t === '.' || t === './' || t === './*' || t === './.*' || t === '.*') return f('target.cwd')
+  if (/^(\.\/)?\.git\/?$/.test(t)) return f('target.git')
+  if (t.includes('..')) return f('target.parent')
+  if (t === '/' || t === '/*') return f('target.root')
+  if (/^(~|\$\{?HOME\}?)\/?\*?$/.test(t)) return f('target.home')
+  if (t.startsWith('~') || /^\$\{?HOME\b/.test(t)) return f('target.homeSub')
+  if (t.startsWith('$')) return f('target.var')
+  if (t.startsWith('/')) return f('target.abs')
+  return f('target.other')
 }
 
 /**
@@ -466,13 +490,13 @@ export function parsePush(cmd) {
 }
 
 /**
- * Files whose contents are credentials: `.env` and `.env.<anything but example/sample/template/dist>`
- * at any depth, Genesis's seal key and signing-key handle, SSH private keys under their usual names
+ * Files whose contents are credentials: `.env` and `.env.<anything but example/sample/template/dist, bare or as the last suffix: `.env.production.example`>`
+ * at any depth, Lunigma's seal key and signing-key handle, SSH private keys under their usual names
  * (`id_rsa`, `id_ed25519`, ... but not the `.pub` file) and certificate or key stores (`.pem`, `.p12`,
  * `.pfx`, `.jks`, `.keystore`). Matched as a whole path component, so `process.env.X` and `.envrc` are
  * not it. A key kept under an unusual name is not caught.
  */
-const SECRET_FILE = /(?:^|[\s"'=@<(/:])(?:[\w.~${}-]*\/)*(?:\.env(?:\.(?!(?:example|sample|template|dist)\b)[\w.-]+)?|seal\.key|signing-key\.blob|id_(?:rsa|dsa|ecdsa|ed25519)|[\w-]+\.(?:pem|p12|pfx|jks|keystore))(?=$|[\s"';|&)<>`])/i
+const SECRET_FILE = /(?:^|[\s"'=@<(/:])(?:[\w.~${}-]*\/)*(?:\.env(?:\.(?!(?:example|sample|template|dist)\b)(?![\w.-]*\.(?:example|sample|template|dist)(?=$|[\s"';|&)<>`]))[\w.-]+)?|seal\.key|signing-key\.blob|id_(?:rsa|dsa|ecdsa|ed25519)|[\w-]+\.(?:pem|p12|pfx|jks|keystore))(?=$|[\s"';|&)<>`])/i
 
 /** A glob that can expand to `.env` or `.env.local` (`.e*`, `.en?`, `.env*`). A bare `.*` is not matched: it is everywhere in grep/jq patterns. */
 const SECRET_GLOB = /(?:^|[\s"'=@<(/:])(?:[\w.~${}-]*\/)*\.(?:e|en|env)[*?[]/
@@ -493,7 +517,18 @@ function keepProgramHeredocs(cmd) {
 }
 
 /**
- * Does this command read a credentials file (`.env*`, `~/.genesis/seal.key`)? Its contents would
+ * The block message for a read of a credentials file: names the file when the command names it.
+ * @param {string} text the command as the shell would see it @param {string} [shown] the command as typed
+ */
+function secretReadMessage(text, shown = text) {
+  const m = SECRET_FILE.exec(text) ?? SECRET_GLOB.exec(text)
+  const name = m ? m[0].replace(/^[\s"'=@<(:]+/, '').replace(/[\s"';|&)<>`]+$/, '') : ''
+  const file = name ? `\`${name}\`` : /\.ssh|keychain|security\s+find-/i.test(text) ? frag('secret.keys') : frag('secret.generic')
+  return msg('block', 'secret.read', { file, cmd: short(shown) })
+}
+
+/**
+ * Does this command read a credentials file (`.env*`, `~/.lunigma/seal.key`)? Its contents would
  * land in the conversation or on the network. Judged per segment so `git add .env` or
  * `echo .env >> .gitignore` (no reader) pass; the file name inside a program's source counts.
  * @param {string} cmd
@@ -507,7 +542,7 @@ function readsSecretFile(cmd) {
   for (const m of unquoted.matchAll(/(?:^|[\s;&|])([A-Za-z_]\w*)=(["']?)([^\s"';&|]+)\2/g)) vars.set(m[1], m[3])
   const text = vars.size ? unquoted.replace(/\$\{?([A-Za-z_]\w*)\}?/g, (whole, name) => vars.get(name) ?? whole) : unquoted
   if (!SECRET_FILE.test(text) && !SECRET_GLOB.test(text)) return null
-  const MSG = 'reads a credentials file (.env*, a private key or the seal key): its contents would enter the conversation. Ask the person to run it, or to tell you which variable names you need'
+  const MSG = secretReadMessage(text, cmd)
   // A heredoc fed to an interpreter is a program: naming the file anywhere in it is reading it.
   for (const m of text.matchAll(/^[^\n]*\b(?:python[\d.]*|node|deno|bun|ruby|perl|php|lua|osascript)\b[^\n]*<<-?\s*(['"]?)([A-Za-z_][\w-]*)\1[^\n]*\r?\n([\s\S]*?)\r?\n[ \t]*\2(?=\s|$)/gm)) {
     if (SECRET_FILE.test(m[3])) return MSG
@@ -532,23 +567,23 @@ function askReason(cmd) {
   // A shell takes the script from stdin whatever its flags (`| sh -s -- --yes`); an interpreter only
   // when it is given no script at all. `| python3 -c "..."` parses the download, it does not run it.
   if (/\b(curl|wget|xh)\b[^\n]*\|\s*(?:sudo\s+)?(?:(?:ba|z|da|k)?sh\b|(?:python[\d.]*|node|perl|ruby)\s*(?:$|[;&|)\n]|-\s*(?:$|[;&|)\n])))/i.test(cmd)) {
-    return 'pipes a download straight into a shell or interpreter: it runs code nobody has read'
+    return msg('ask', 'pipe.download', { cmd: snippet(cmd, /\b(?:curl|wget|xh)\b/i) })
   }
   if (/\bfind\b[^\n;&|]*\s(?:-delete\b|-exec(?:dir)?\s+(?:\S*\/)?rm\b)/i.test(cmd)) {
-    return 'find with -delete (or -exec rm) deletes everything it matches, and the match is easy to get wrong'
+    return msg('ask', 'find.delete', { cmd: snippet(cmd, /\bfind\b/i) })
   }
   if (segments(cmd).some((seg) => /^(?:(?:\$\{?[A-Za-z_]\w*\}?|"\$\{?[A-Za-z_]\w*\}?"|'\$[A-Za-z_]\w*')(?=\s|$)|\$\(|`)/.test(seg.replace(PREFIX, '')))) {
-    return 'the command to run is held in a variable (or built by a substitution), so what it does cannot be read'
+    return msg('ask', 'var.command', { cmd: short(cmd) })
   }
   if (new RegExp(String.raw`\bgit${GIT_GLOBALS}\s+reset\b[^\n;&|]*--hard\b`, 'i').test(cmd)) {
-    return 'git reset --hard discards uncommitted work'
+    return msg('ask', 'git.reset', { cmd: snippet(cmd, /\bgit\b(?=[^\n;&|]*\sreset\b)/i) })
   }
   const clean = cmd.match(new RegExp(String.raw`\bgit${GIT_GLOBALS}\s+clean\b([^\n;&|]*)`, 'i'))
   if (clean && /(?:^|\s)-[a-z]*f/i.test(clean[1]) && !/(?:^|\s)(-[a-z]*n|--dry-run)\b/i.test(clean[1])) {
-    return 'git clean -f deletes untracked files, including ones git cannot bring back'
+    return msg('ask', 'git.clean', { cmd: snippet(cmd, /\bgit\b(?=[^\n;&|]*\sclean\b)/i) })
   }
   if (new RegExp(String.raw`\bgit${GIT_GLOBALS}\s+(?:checkout\s+(?:--\s+)?|restore\s+(?!--staged)(?:--worktree\s+)?)\.(?:\s|$|[;&|])`, 'i').test(cmd)) {
-    return 'this overwrites every modified file in the working folder with the committed version'
+    return msg('ask', 'git.checkout.dot', { cmd: snippet(cmd, /\bgit\b(?=[^\n;&|]*\s(?:checkout|restore)\b)/i) })
   }
   return null
 }
@@ -558,14 +593,22 @@ function askReason(cmd) {
  * @returns {string|null} reason if destructive
  */
 function destructiveReason(cmd) {
-  if (isDangerousRmRf(cmd)) return 'recursive force-delete of a dangerous path (rm -rf)'
-  if (/\bdrop\s+(table|database|schema)\b/i.test(cmd)) return 'DROP is irreversible'
-  if (isForcePushToProtected(cmd)) return 'force-push to a protected branch rewrites shared history'
-  if (parsePush(cmd)?.mirror) return 'git push --mirror overwrites and deletes every ref on the remote, and sends everything in the repository'
-  if (/\bmkfs(\.\w+)?\b/i.test(cmd)) return 'mkfs formats a filesystem'
-  if (/\bdd\b[^|&;]*\bof=\/dev\/[a-z]/i.test(cmd)) return 'dd to a device overwrites a disk'
-  if (/:\s*\(\s*\)\s*\{[^}]*\|[^}]*\}\s*;/.test(cmd)) return 'fork bomb'
-  if (/>\s*\/dev\/(sd|nvme|disk)/i.test(cmd)) return 'writing to a raw disk device'
+  const rm = dangerousRmRf(cmd)
+  if (rm) return msg('block', 'rm.danger', { target: describeRmTarget(rm.target), cmd: snippet(cmd, cmd.slice(rm.at)) })
+  // The test is the original one; the name of what is dropped is only read afterwards, to say it.
+  const drop = cmd.match(/\bdrop\s+(table|database|schema)\b/i)
+  if (drop) {
+    const kind = drop[1].toLowerCase()
+    const named = /\bdrop\s+(?:table|database|schema)\s+(?:if\s+exists\s+)?([\w."`$-]+)/i.exec(cmd)
+    const name = named ? named[1].replace(/[`"]/g, '') : ''
+    return msg('block', 'sql.drop', { drop: `DROP ${kind.toUpperCase()} ${name}`.trim(), what: `${frag(`kind.${kind}`)} ${name ? `\`${name}\`` : ''}`.trim(), cmd: snippet(cmd, /\bdrop\s+(?:table|database|schema)\b/i) })
+  }
+  if (isForcePushToProtected(cmd)) return msg('block', 'push.force.main', { cmd: snippet(cmd, /\bgit\b(?=[^\n;&|]*\spush\b)/i) })
+  if (parsePush(cmd)?.mirror) return msg('block', 'push.mirror', { remote: parsePush(cmd)?.remote ? `\`${parsePush(cmd)?.remote}\`` : frag('push.toDefault'), cmd: snippet(cmd, /\bgit\b(?=[^\n;&|]*\spush\b)/i) })
+  if (/\bmkfs(\.\w+)?\b/i.test(cmd)) return msg('block', 'mkfs', { cmd: snippet(cmd, /\bmkfs/i) })
+  if (/\bdd\b[^|&;]*\bof=\/dev\/[a-z]/i.test(cmd)) return msg('block', 'dd.device', { cmd: snippet(cmd, /\bdd\b/i) })
+  if (/:\s*\(\s*\)\s*\{[^}]*\|[^}]*\}\s*;/.test(cmd)) return msg('block', 'forkbomb', { cmd: snippet(cmd, /:\s*\(\s*\)/) })
+  if (/>\s*\/dev\/(sd|nvme|disk)/i.test(cmd)) return msg('block', 'rawdisk', { cmd: snippet(cmd, />\s*\/dev\/(sd|nvme|disk)/i) })
   return null
 }
 
@@ -634,14 +677,9 @@ export function analysisText(cmd) {
   return stripInlineInterpreterSource(stripHeredocBodies(String(cmd || '')))
 }
 
-/** The reason shown when the shell would read a credentials file that only the hardening reader noticed. */
-const SECRET_READ_MESSAGE =
-  'reads a credentials file (a private key, ~/.ssh, a Keychain password or .env*): its contents would enter the conversation. Ask the person to run it, or to tell you which variable names you need'
 
 // --- The guard's own files, touched through the shell ------------------------------------------------
 
-const GUARD_TAMPER_REASON =
-  "this touches the guard's own files (the guard hooks, check-loop-contract, or a settings / MCP wiring file): editing, replacing, or deleting them disables enforcement for every future call; ask the person to change it by hand"
 
 /** Any command shape that would change what is on disk at a path, as opposed to just reading it. */
 const MUTATION_SIGNAL = /\b(rm|unlink|mv|cp|truncate|tee)\b|>{1,2}|\bsed\b[^|&;\n]*-i\b/i
@@ -658,7 +696,7 @@ const SAFE_STREAM_REDIRECT = /\d?>&\d\b|\b\d?>\s*\/dev\/null\b/g
  * known false positives: a mutation word inside a quoted pattern, `->` in a string, a path written as data. They are
  * listed in tests/guard-corpus/known-false-positives.json and may only go down. Message values (`-m "..."`) are
  * blanked first, which is why a commit message that names a settings file passes.
- * The Genesis gate hook (assets/hooks/check-loop-contract.js) protects the same files structurally; this is the second layer.
+ * (The original tool had a second, structural gate hook for these files; lunigma-base does not ship it, so this is the only layer.)
  * @param {string} cmd the command with heredoc bodies and inline source removed
  * @param {string} rawCommand the command as typed
  * @param {string} cwd the working directory the hook payload reports
@@ -675,28 +713,34 @@ function isGuardTamper(cmd, rawCommand, cwd) {
 const PLACEHOLDER_TENANT =
   /\b(tenant|customer|account|org|client|company)\s*[=:]\s*["']?(test|demo|placeholder|example|dummy|sample|foo|bar|changeme)\b/i
 
-/** @param {string} cmd @param {'local'|'shared'|'unknown'} env */
+/** What was detected, for the agent's context. @param {string} cmd @param {'local'|'shared'|'unknown'} env */
 function summarizeTarget(cmd, env) {
-  const host = extractHosts(cmd)[0] ?? 'unknown target'
-  const kind = isHttpWrite(cmd)
-    ? 'HTTP write'
-    : isDbWrite(cmd)
-      ? 'database write'
-      : isCloudMutation(cmd)
-        ? 'cloud mutation'
-        : 'state-changing command'
-  return `Detected: ${kind} against ${host} (${env} environment).`
+  const host = extractHosts(cmd)[0]
+  const kind = isHttpWrite(cmd) ? 'shared.http' : isDbWrite(cmd) ? 'shared.db' : isCloudMutation(cmd) ? 'shared.cloud' : 'shared.other'
+  const where = host ? frag('shared.at', { host, env: frag(`env.${env}`) }) : frag('shared.somewhere', { env: frag(`env.${env}`) })
+  return frag('detected', { kind: frag(kind), where })
 }
 
 /**
- * Autonomous mode — set by the Genesis IDE on its own embedded terminal
- * (GENESIS_AUTONOMOUS=1). When on, the guard auto-approves the writes it would otherwise
+ * The question for a risky write against a shared or unknown environment: what kind of write, and where.
+ * @param {string} cmd @param {'local'|'shared'|'unknown'} env @param {string} rawCommand
+ */
+function sharedWriteMessage(cmd, env, rawCommand) {
+  const host = extractHosts(cmd)[0]
+  const kind = isHttpWrite(cmd) ? 'shared.http' : isDbWrite(cmd) ? 'shared.db' : isCloudMutation(cmd) ? 'shared.cloud' : 'shared.other'
+  const where = host ? frag('shared.at', { host, env: frag(`env.${env}`) }) : frag('shared.somewhere', { env: frag(`env.${env}`) })
+  return msg('ask', 'shared.write', { kind: frag(kind), where, cmd: short(rawCommand) })
+}
+
+/**
+ * Autonomous mode — set by whoever runs an unattended loop (the original tool's IDE did it on its terminal)
+ * (LUNIGMA_AUTONOMOUS=1). When on, the guard auto-approves the writes it would otherwise
  * PAUSE to ask about (writes against shared/unknown environments, infra provisioning) so the
  * build loop never stalls on a permission prompt. The hard BLOCKS below (destructive commands,
  * placeholder tenants against shared, secrets on push) are unaffected — they fire in every mode.
  */
 function autonomous() {
-  return process.env.GENESIS_AUTONOMOUS === '1'
+  return process.env.LUNIGMA_AUTONOMOUS === '1'
 }
 
 /**
@@ -772,7 +816,7 @@ export function decide(payload) {
 
   // 0a. The guard's own files (hooks, settings, MCP wiring) touched through the shell: refused in
   //     every mode. Disabling the guard disables every later check, so this runs first.
-  if (isGuardTamper(command, rawCommand, cwd)) return { action: 'block', reason: GUARD_TAMPER_REASON }
+  if (isGuardTamper(command, rawCommand, cwd)) return { action: 'block', reason: msg('block', 'tamper', { cmd: short(rawCommand) }) }
 
   // 0. A credentials file read through the shell: refused in every mode. Looked at on the raw
   //    line, because the inline source below is exactly where `open('.env')` would hide.
@@ -780,47 +824,61 @@ export function decide(payload) {
   //    hardening one (tokenised: ~/.ssh, .netrc, the Keychain, quoted spellings).
   const secretRead = readsSecretFile(rawCommand)
   if (secretRead) return { action: 'block', reason: secretRead }
-  if (readsSecretFileTokens(command) || inlineSourceTouchesSecret(rawCommand)) return { action: 'block', reason: SECRET_READ_MESSAGE }
+  if (readsSecretFileTokens(command) || inlineSourceTouchesSecret(rawCommand)) return { action: 'block', reason: secretReadMessage(rawCommand) }
+  //    The same reads, hidden inside the script a shell is handed (`bash -c "cat .env"`, `sh -lc ...`, nested, `eval`).
+  //    The script's quotes are gone once it is unwrapped, so the readers above see it as they would a bare command.
+  //    `nested` is every command line handed to a shell, `eval`, `sudo -s`, `su -c`, `find -exec`... down to five levels.
+  const nested = nestedScripts(command)
+  for (const script of nested.scripts) {
+    if (readsSecretFile(script) || readsSecretFileTokens(script) || inlineSourceTouchesSecret(script)) return { action: 'block', reason: secretReadMessage(script, rawCommand) }
+  }
 
   // 1. Unambiguously destructive → block, regardless of environment.
   const destructive = destructiveReason(command)
   if (destructive) return { action: 'block', reason: destructive }
   //    The shell-aware push verdict: a mirror push, or a force / delete aimed at main or master,
   //    under any spelling (`git -C x push`, `git "push"`, `FOO=1 git push`).
-  const pushCheck = pushVerdict(parsePushShell(command))
+  //    The same checks run on what a shell is handed (`bash -c "git push -f origin main"`, `sudo sh -c ...`).
+  const lines = [command, ...nested.scripts.map(analysisText)]
+  const pushChecks = lines.map((l) => pushVerdict(parsePushShell(l)))
+  const pushCheck = pushChecks.find((c) => c?.action === 'block') ?? pushChecks.find((c) => c?.action === 'ask' && c.code === 'delete') ?? pushChecks.find(Boolean) ?? null
   if (pushCheck?.action === 'block') return { action: 'block', reason: pushCheck.reason }
   //    Taking the commit hooks out of play (`--no-verify`, `core.hooksPath`) would switch off the
   //    commit-time secret scan, so an agent may not do it. A person can, from their own terminal.
-  const hookBypass = hookBypassReason(command)
-  if (hookBypass) return { action: 'block', reason: hookBypass }
+  for (const line of lines) {
+    const hookBypass = hookBypassReason(line)
+    if (hookBypass) return { action: 'block', reason: hookBypass }
+  }
 
   // 1b. Infrastructure provisioning → a gate (ask), surfaced regardless of env. In autonomous
   //     mode it auto-approves so the IDE loop isn't blocked on a prompt.
   if (isInfraProvisioning(executedText(command))) {
     if (autonomous()) {
-      return { action: 'allow', reason: 'infrastructure provisioning — auto-approved (autonomous mode)' }
+      return { action: 'allow', reason: `${msg('ask', 'infra', { cmd: short(rawCommand) })}\n${frag('autoApproved')}` }
     }
     if (nobodyToAsk(payload)) {
       return {
         action: 'block',
-        reason: 'infrastructure provisioning, and this session cannot ask a human',
-        context: INFRA_GATE_MESSAGE,
+        reason: `${msg('ask', 'infra', { cmd: short(rawCommand) })}\n${frag('nobody')}`,
+        context: frag('infra.context'),
       }
     }
-    return { action: 'ask', reason: 'infrastructure provisioning — this is a gate', context: INFRA_GATE_MESSAGE }
+    return { action: 'ask', reason: msg('ask', 'infra', { cmd: short(rawCommand) }), context: frag('infra.context') }
   }
 
   // 1c. Destroys unrecoverable work or runs unseen code → a human decides. Not "block": these
   //     have legitimate uses. Autonomous mode auto-approves so the loop is not stalled.
   //     Also asked: deleting a remote branch or tag (a push that only deletes asks, it is never
   //     silent) and a command whose real name is hidden behind a variable, `eval` or `find -delete`.
+  //     Also asked (they used to pass silently): publishing a package, a production deploy, `chmod -R` that opens permissions
+  //     to everybody, `kill` of process 1 / every process, and printing the whole environment (silentGapReason, hardening.js).
   //     A force-push of a branch that is not main/master is deliberately NOT asked here: it is a
   //     routine step after a rebase and the secret scan still reads its full history.
-  const asked = askReason(command) ?? (pushCheck?.action === 'ask' && /delet/.test(pushCheck.reason) ? pushCheck.reason : null) ?? hiddenOrBulkReason(command)
+  const asked = askReason(command) ?? (pushCheck?.action === 'ask' && pushCheck.code === 'delete' ? pushCheck.reason : null) ?? lines.map(hiddenOrBulkReason).find(Boolean) ?? lines.map(silentGapReason).find(Boolean) ?? (nested.unsure || null)
   if (asked) {
-    if (autonomous()) return { action: 'allow', reason: `${asked} — auto-approved (autonomous mode)` }
-    if (nobodyToAsk(payload)) return { action: 'block', reason: `${asked}, and this session cannot ask a human` }
-    return { action: 'ask', reason: asked, context: `This command ${asked}. Confirm you want it.` }
+    if (autonomous()) return { action: 'allow', reason: `${asked}\n${frag('autoApproved')}` }
+    if (nobodyToAsk(payload)) return { action: 'block', reason: `${asked}\n${frag('nobody')}` }
+    return { action: 'ask', reason: asked, context: `${asked}\n\n${frag('askContext')}` }
   }
 
   // 2. Non-mutating (reads, builds, tests, ...) → allow.
@@ -839,26 +897,26 @@ export function decide(payload) {
   if (PLACEHOLDER_TENANT.test(command)) {
     return {
       action: 'block',
-      reason: 'placeholder tenant/customer value in a write against a shared environment',
+      reason: msg('block', 'shared.placeholder', { cmd: short(rawCommand) }),
     }
   }
 
   // 5. Risky write against shared/unknown → ask, with the org confirmation format. In
   //    autonomous mode it auto-approves so the IDE loop isn't blocked on a prompt.
   if (autonomous()) {
-    return { action: 'allow', reason: 'write against shared/unknown — auto-approved (autonomous mode)' }
+    return { action: 'allow', reason: `${sharedWriteMessage(command, env, rawCommand)}\n${frag('autoApproved')}` }
   }
   if (nobodyToAsk(payload)) {
     return {
       action: 'block',
-      reason: 'write against a shared (or unknown) environment, and this session cannot ask a human',
-      context: `${summarizeTarget(command, env)}\n\n${CONFIRMATION_FORMAT}`,
+      reason: `${sharedWriteMessage(command, env, rawCommand)}\n${frag('nobody')}`,
+      context: `${summarizeTarget(command, env)}\n\n${frag('shared.context')}`,
     }
   }
   return {
     action: 'ask',
-    reason: 'write against a shared (or unknown) environment',
-    context: `${summarizeTarget(command, env)}\n\n${CONFIRMATION_FORMAT}`,
+    reason: sharedWriteMessage(command, env, rawCommand),
+    context: `${summarizeTarget(command, env)}\n\n${frag('shared.context')}`,
   }
 }
 
@@ -897,26 +955,12 @@ function bareWords(text) {
   return out
 }
 
-const SHELL_PROGRAMS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh'])
-
-/** The script text a segment hands to a shell (`bash -c "..."`, `eval "..."`), or null. @param {string} segment */
-function shellScriptOf(segment) {
-  const { program, args } = programAndArgs(tokenize(segment))
-  const prog = String(program).split('/').pop() ?? ''
-  if (prog === 'eval') return args.join(' ') || null
-  if (!SHELL_PROGRAMS.has(prog)) return null
-  const c = args.findIndex((a) => /^-[a-z]*c$/.test(a))
-  return c >= 0 && args[c + 1] !== undefined ? args[c + 1] : null
-}
-
-/** @param {string} text @param {number} depth @returns {ReturnType<typeof parsePushShell>} */
-function pushIn(text, depth) {
+/** @param {string} text @returns {ReturnType<typeof parsePushShell>} the first push in the command or in any script it hands to a shell */
+function pushIn(text) {
   const direct = parsePushShell(text)
   if (direct) return direct
-  if (depth >= 3) return null
-  for (const segment of splitSegments(text)) {
-    const script = shellScriptOf(segment)
-    const inner = script ? pushIn(analysisText(script), depth + 1) : null
+  for (const script of nestedScripts(text).scripts) {
+    const inner = parsePushShell(analysisText(script))
     if (inner) return inner
   }
   return null
@@ -935,7 +979,7 @@ function pushIn(text, depth) {
  */
 export function findPush(cmd) {
   const text = analysisText(cmd)
-  const shaped = pushIn(text, 0)
+  const shaped = pushIn(text)
   if (shaped) return shaped
   const bare = bareWords(text)
   const legacy = parsePush(bare)
@@ -1058,24 +1102,15 @@ export function sensitiveFiles(paths) {
  * @param {{type:string, sample:string}[]} findings @param {string[]} files
  */
 export function secretsBlockMessage(findings, files) {
-  const lines = ['This push would expose secrets or sensitive data.', '']
+  const lines = [msg('block', 'push.secrets', {}), '']
   if (findings.length) {
-    lines.push('Detected secrets in the changes to be pushed:')
+    lines.push(frag('found.secrets'))
     for (const f of findings) lines.push(`  • ${f.type} — ${f.sample}`)
   }
   if (files && files.length) {
     if (findings.length) lines.push('')
-    lines.push('Sensitive files staged to push:')
+    lines.push(frag('found.files'))
     for (const p of files) lines.push(`  • ${p}`)
   }
-  lines.push(
-    '',
-    'Before pushing:',
-    '  1. Remove the secret from the code — load it from an environment variable or a secrets manager.',
-    '  2. If a file should never be tracked (e.g. .env), add it to .gitignore and untrack it.',
-    '  3. If it was already committed, purge it from history AND rotate the credential — assume it is compromised.',
-    '',
-    'This is a security gate: secrets must never leave the machine.',
-  )
   return lines.join('\n')
 }

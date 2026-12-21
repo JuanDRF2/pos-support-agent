@@ -1,11 +1,11 @@
 // @ts-check
 //
-// Genesis Guard — PreToolUse hook entry (brief §4.5).
+// Lunigma Guard — PreToolUse hook entry (brief §4.5).
 //
-// Runs as `node .genesis/guard/check.js` with a Claude Code PreToolUse payload on
+// Runs as `node .lunigma/guard/check.js` with a Claude Code PreToolUse payload on
 // stdin. Maps the pure decision from policy.js to the hook contract:
 //   allow -> exit 0, no output (Claude Code's own permission flow decides);
-//            with GENESIS_AUTONOMOUS=1, exit 0 + an explicit allow
+//            with LUNIGMA_AUTONOMOUS=1, exit 0 + an explicit allow
 //   ask   -> exit 0 + JSON on stdout (permissionDecision: "ask")
 //   block -> exit 2 + reason on stderr
 //
@@ -17,9 +17,27 @@ import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
-/** @param {string} why */
+/** The words of the guard (messages.js), once they have loaded. */
+let words
+/** @param {string} key @param {Record<string, string|number>} [vars] a three-part message in the person's language */
+const say = (key, vars) => (words ? words.msg('block', key, vars) : key)
+
+/**
+ * Stops everything with exit 2. Written to work even when messages.js is the file that did not load: then it falls back to
+ * a two-line text of its own, in the language LUNIGMA_LANG asks for.
+ * @param {string} why
+ */
 function failClosed(why) {
-  process.stderr.write(`Genesis Guard failed closed (${why}). Nothing was run. The guard files next to this script are broken or incomplete: restore them with \`genesis continue\` (or from a clean checkout of Genesis).\n`)
+  if (words) {
+    process.stderr.write(`${words.frag('blockedPrefix')}:\n${say('failclosed', { why })}\n`)
+  } else {
+    const es = String(process.env.LUNIGMA_LANG ?? '').trim().toLowerCase() !== 'en'
+    process.stderr.write(
+      es
+        ? `Lunigma Guard se detuvo por seguridad (${why}). No se ejecutó nada. Los archivos de protección de Lunigma junto a este script están rotos o incompletos: restáuralos volviendo a ejecutar \`install.sh\` de lunigma-base.\n`
+        : `Lunigma Guard failed closed (${why}). Nothing was run. The guard files next to this script are broken or incomplete: restore them by running \`install.sh\` from lunigma-base again.\n`,
+    )
+  }
   process.exit(2)
 }
 
@@ -28,6 +46,7 @@ function failClosed(why) {
 let policy
 let hardening
 try {
+  words = await import('./messages.js')
   hardening = await import('./hardening.js')
   policy = await import('./policy.js')
 } catch (e) {
@@ -43,6 +62,12 @@ try {
   if (bash('rm -rf /')?.action !== 'block') failClosed('self-test: "rm -rf /" was not blocked')
   if (bash('cat .env')?.action !== 'block') failClosed('self-test: "cat .env" was not blocked')
   if (bash('git -C . push --mirror')?.action !== 'block') failClosed('self-test: "git -C . push --mirror" was not blocked')
+  // A wrapped command gets the same checks as a bare one. (Only block and allow here: an `ask` becomes an allow under LUNIGMA_AUTONOMOUS.)
+  if (bash('sudo -n git commit --no-verify -m x')?.action !== 'block') failClosed('self-test: --no-verify behind "sudo -n" was not blocked')
+  if (bash('bash -c "git commit --no-verify -m x"')?.action !== 'block') failClosed('self-test: --no-verify inside bash -c was not blocked')
+  if (bash('bash -c "git push --delete origin main"')?.action !== 'block') failClosed('self-test: deleting main inside bash -c was not blocked')
+  if (bash('sudo bash -lc "cat ~/.ssh/id_rsa"')?.action !== 'block') failClosed('self-test: a key read inside sudo bash -lc was not blocked')
+  if (bash('sudo -n true')?.action !== 'allow') failClosed('self-test: an ordinary wrapped command did not pass')
   if (!parsePush('git -C . push origin main')) failClosed('self-test: a push with -C was not recognised')
   if (!findPush('bash -c "git push origin main"')) failClosed('self-test: a push inside bash -c was not recognised')
   if (scanForSecrets('key=' + 'AKIA' + 'ABCDEFGHIJKLMNOP').length === 0) failClosed('self-test: the secret scan found nothing in an AWS key shape')
@@ -51,6 +76,12 @@ try {
   if (mcp('mcp__x__delete_thing', {})?.action !== 'block') failClosed('self-test: an MCP "delete" tool was not blocked')
   if (mcp('mcp__x__execute_sql', { query: 'drop table t' })?.action !== 'block') failClosed('self-test: an MCP "drop table" was not blocked')
   if (mcp('mcp__x__merge_pull_request', {})?.action !== 'ask') failClosed('self-test: an MCP write tool did not ask')
+  if (mcp('mcp__claude-in-chrome__read_page', {})?.action !== 'allow') failClosed('self-test: a look-only browser tool asked')
+  if (mcp('mcp__claude-in-chrome__navigate', { url: 'http://localhost:3000/inicio' })?.action !== 'allow') failClosed('self-test: navigating to localhost asked')
+  if (mcp('mcp__claude-in-chrome__navigate', { url: 'http://localhost.evil.com/' })?.action !== 'ask') failClosed('self-test: a lookalike host was allowed')
+  if (mcp('mcp__claude-in-chrome__navigate', { url: 'https://accounts.google.com' })?.action !== 'ask') failClosed('self-test: a remote URL was allowed')
+  if (mcp('mcp__claude-in-chrome__javascript_tool', {})?.action !== 'ask') failClosed('self-test: javascript_tool stopped asking')
+  if (mcp('mcp__claude-in-chrome__computer', {})?.action !== 'ask') failClosed('self-test: computer stopped asking')
 } catch (e) {
   failClosed(`self-test threw: ${String(e && /** @type {any} */ (e).message).slice(0, 120)}`)
 }
@@ -74,12 +105,12 @@ function readStdin() {
   }
 }
 
-const CANNOT_SAY =
-  'Git could not say what this push would send (not a repository, an unknown branch, a history too large to read, or a git error), so it is blocked rather than waved through. Check the repository, or push by hand.'
+/** The block message for a push whose content git could not name. */
+const cannotSay = () => say('push.cannotsay')
 
 /** Longest one git call may run. A hung git must not hang the hook: past this it counts as "could not say" and the push is blocked. */
 const GIT_TIMEOUT_MS = (() => {
-  const n = Number(process.env.GENESIS_GUARD_GIT_TIMEOUT_MS)
+  const n = Number(process.env.LUNIGMA_GUARD_GIT_TIMEOUT_MS)
   return Number.isFinite(n) && n > 0 ? n : 60_000
 })()
 
@@ -139,7 +170,7 @@ function repoWithoutCommits(dir) {
 function scanRange(range, dir) {
   const patch = git(['log', '--no-color', '-p', '--unified=0', '--format=', ...range, '--'], dir)
   const names = git(['log', '--no-color', '--name-only', '--diff-filter=d', '--format=', ...range, '--'], dir)
-  if (!patch.ok || !names.ok) return repoWithoutCommits(dir) ? null : CANNOT_SAY
+  if (!patch.ok || !names.ok) return repoWithoutCommits(dir) ? null : cannotSay()
   const findings = scanForSecrets(addedLines(patch.out))
   const files = sensitiveFiles([...new Set(names.out.split('\n').filter(Boolean))])
   return findings.length || files.length ? secretsBlockMessage(findings, files) : null
@@ -176,20 +207,20 @@ function main() {
   }
   // A call this hook cannot read is refused, not waved through as an empty command.
   if (typeof payload !== 'object' || payload === null) {
-    process.stderr.write('Genesis Guard blocked this command: the tool call could not be read, so it cannot be judged.\n')
+    process.stderr.write(`${words.frag('blockedPrefix')}:\n${say('unreadable.call')}\n`)
     process.exit(2)
   }
   // A Bash call whose command is neither text nor an argv array (Codex) has nothing to judge: refused, not allowed.
   const rawCommand = payload?.tool_input?.command
   if (payload.tool_name === 'Bash' && typeof rawCommand !== 'string' && !Array.isArray(rawCommand)) {
-    process.stderr.write('Genesis Guard blocked this command: the Bash call carries no command text, so it cannot be judged.\n')
+    process.stderr.write(`${words.frag('blockedPrefix')}:\n${say('unreadable.bash')}\n`)
     process.exit(2)
   }
 
   const decision = decide(payload)
 
   if (decision.action === 'block') {
-    process.stderr.write(`Genesis Guard blocked this command: ${decision.reason}\n`)
+    process.stderr.write(`${words.frag('blockedPrefix')}:\n${decision.reason}\n`)
     process.exit(2)
   }
 
@@ -200,7 +231,7 @@ function main() {
   if (push) {
     const secretBlock = scanPushForSecrets(push, callDir(payload))
     if (secretBlock) {
-      process.stderr.write(`Genesis Guard blocked this push — ${secretBlock}\n`)
+      process.stderr.write(`${words.frag('blockedPushPrefix')}:\n${secretBlock}\n`)
       process.exit(2)
     }
   }
@@ -228,7 +259,7 @@ function main() {
   // `allow` here turned "ask unless allow-listed" into "allow unless flagged", which is the wrong
   // default for people who cannot judge a command. Only the unattended loop, where someone chose
   // to let it run without prompts, gets an explicit allow.
-  if (process.env.GENESIS_AUTONOMOUS !== '1') process.exit(0)
+  if (process.env.LUNIGMA_AUTONOMOUS !== '1') process.exit(0)
   process.stdout.write(
     JSON.stringify({
       hookSpecificOutput: {
