@@ -5,6 +5,7 @@
   "type": "module",
   "description": "A merchant-facing POS support chat assistant with real RAG retrieval and a demonstrable, deterministic eval suite — TypeScript/Node, fully local: transformers.js embeddings and Ollama generation, no hosted or keyed APIs.",
   "scripts": {
+    "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .lunigma/hooks || true",
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
