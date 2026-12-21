@@ -203,6 +203,11 @@ const CATALOG = {
       'publicar sube el paquete al registro público y desde ese momento cualquiera puede instalarlo; una versión publicada no se puede reemplazar.',
       'Apruébalo si esta es la versión que querías publicar. Para ensayar sin publicar, pídele `{tool} publish --dry-run`.',
     ],
+    'pkg.new': [
+      'añadir un paquete nuevo (`{pkg}`) con `{tool}`. Comando: `{cmd}`.',
+      'un paquete nuevo trae código de terceros que corre en tu máquina y en el proyecto; los paquetes maliciosos o con nombre parecido existen.',
+      'Apruébalo si reconoces el paquete y lo necesitas. Si no, pídele al agente que lo justifique o que use lo que ya está instalado.',
+    ],
     'vercel.prod': [
       'publicar en producción con Vercel. Comando: `{cmd}`.',
       'en producción lo ve todo el mundo al instante, no solo tú.',
@@ -489,6 +494,11 @@ const CATALOG = {
       'publish the package with `{tool} publish`. Command: `{cmd}`.',
       'publishing uploads the package to the public registry, where anyone can install it from then on; a published version cannot be replaced.',
       'Approve it if this is the version you meant to publish. To rehearse without publishing, ask for `{tool} publish --dry-run`.',
+    ],
+    'pkg.new': [
+      'add a new package (`{pkg}`) with `{tool}`. Command: `{cmd}`.',
+      'a new package brings third-party code that runs on your machine and in the project; malicious or look-alike packages exist.',
+      'Approve it if you recognize the package and need it. If not, ask the agent to justify it or to use what is already installed.',
     ],
     'vercel.prod': [
       'deploy to production with Vercel. Command: `{cmd}`.',
