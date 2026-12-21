@@ -826,6 +826,34 @@ const PACKAGE_MANAGER_OTHER_SUBCOMMANDS = new Set([
  * @param {string} prog @param {string[]} args
  * @returns {string | null}
  */
+/**
+ * `npm install <package>` and relatives (`npm i`, `npm add`, `pnpm add`, `yarn add`, `bun add`): adding a NEW package.
+ * `npm ci` and a bare `npm install` only reproduce what package-lock.json already says, so they are not asked about.
+ * Returns the tool and the first package named, or null.
+ */
+function newPackageInstall(prog, args) {
+  if (!['npm', 'pnpm', 'yarn', 'bun'].includes(prog)) return null
+  /** @type {string[]} */
+  const positional = []
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (a === '--') {
+      positional.push(...args.slice(i + 1))
+      break
+    }
+    if (a.startsWith('-')) {
+      if (PACKAGE_MANAGER_VALUE_OPTIONS.has(a)) i++
+      continue
+    }
+    positional.push(a)
+  }
+  const sub = positional[0]
+  if (!['install', 'i', 'add'].includes(sub ?? '')) return null
+  const named = positional.slice(1)
+  if (named.length === 0) return null
+  return { tool: prog, pkg: named[0] }
+}
+
 function publishTool(prog, args) {
   if (!['npm', 'pnpm', 'yarn', 'bun'].includes(prog)) return null
   /** @type {string[]} */
@@ -992,6 +1020,9 @@ export function silentGapReason(cmd) {
 
     const tool = publishTool(prog, args)
     if (tool) return msg('ask', 'publish', { tool, cmd: shown })
+
+    const added = newPackageInstall(prog, args)
+    if (added) return msg('ask', 'pkg.new', { tool: added.tool, pkg: added.pkg, cmd: shown })
 
     if ((prog === 'vercel' || prog === 'vc') && vercelProdDeploy(args)) return msg('ask', 'vercel.prod', { cmd: shown })
 

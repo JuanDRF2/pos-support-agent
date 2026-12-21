@@ -7,7 +7,7 @@
 // builtins so it runs via `node .lunigma/guard/check.js` with nothing installed.
 //
 // The POLICY (what counts as shared / risky / destructive) is a sensible generic
-// default — customize SHARED_HOST below for your own production domains. The
+// default — SHARED_HOST below lists Lunigma's production domains. The
 // MECHANISM is Lunigma's own, deliberately simple — no per-repo route-profile
 // system, so unknown targets default to "shared" and reads are allowed.
 //
@@ -85,8 +85,8 @@ const LOCAL_HOST =
 const LOCAL_HOST_ONLY = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[?::1\]?|[\w-]+\.local|[\w-]+\.localhost)(:\d+)?$/i
 
 /** Explicit shared-environment signals. */
-// TODO: replace with your own production/shared-environment domain(s) before relying on this for real protection
-const SHARED_HOST = /\b([\w-]+\.)*example\.com\b/i
+// Lunigma's production / shared-environment domains: site, Supabase (databases) and Vercel (deploys).
+const SHARED_HOST = /\b([\w-]+\.)*(lunigmalabs\.com|supabase\.(co|com)|vercel\.(app|com))\b/i
 const SHARED_ENV_WORD = /\b(uat|staging|stg|prod|production|preprod|demo)\b/i
 
 /** Disposable / sandbox signals that make a write safe. */
