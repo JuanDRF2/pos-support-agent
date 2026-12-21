@@ -854,6 +854,21 @@ function newPackageInstall(prog, args) {
   return { tool: prog, pkg: named[0] }
 }
 
+/**
+ * `supabase db push` and `supabase db reset --linked` act on the REMOTE (linked) project unless told otherwise.
+ * `--local` and `--dry-run` are safe and are not asked about. Returns the subcommand as typed, or null.
+ */
+function supabaseRemoteWrite(prog, args) {
+  if (prog !== 'supabase') return null
+  const positional = args.filter((a) => !a.startsWith('-'))
+  if (positional[0] !== 'db') return null
+  const sub = positional[1]
+  if (sub !== 'push' && sub !== 'reset') return null
+  if (args.some((a) => a === '--local' || a === '--dry-run' || /^--dry-run=true$/.test(a))) return null
+  if (sub === 'reset' && !args.includes('--linked') && !args.some((a) => a === '--db-url' || a.startsWith('--db-url='))) return null
+  return `db ${sub}`
+}
+
 function publishTool(prog, args) {
   if (!['npm', 'pnpm', 'yarn', 'bun'].includes(prog)) return null
   /** @type {string[]} */
@@ -1020,6 +1035,9 @@ export function silentGapReason(cmd) {
 
     const tool = publishTool(prog, args)
     if (tool) return msg('ask', 'publish', { tool, cmd: shown })
+
+    const sb = supabaseRemoteWrite(prog, args)
+    if (sb) return msg('ask', 'supabase.remote', { sub: sb, cmd: shown })
 
     const added = newPackageInstall(prog, args)
     if (added) return msg('ask', 'pkg.new', { tool: added.tool, pkg: added.pkg, cmd: shown })

@@ -203,6 +203,11 @@ const CATALOG = {
       'publicar sube el paquete al registro público y desde ese momento cualquiera puede instalarlo; una versión publicada no se puede reemplazar.',
       'Apruébalo si esta es la versión que querías publicar. Para ensayar sin publicar, pídele `{tool} publish --dry-run`.',
     ],
+    'supabase.remote': [
+      'ejecutar `supabase {sub}` contra el proyecto real de Supabase. Comando: `{cmd}`.',
+      'cambia la estructura de la base de datos real (tablas y columnas) o la reinicia; si apunta al proyecto equivocado o el cambio borra algo, afecta datos reales.',
+      'Apruébalo si es el proyecto correcto y ya revisaste el cambio. Para ensayar sin tocar nada, pídele `--dry-run` o que lo haga con `--local`.',
+    ],
     'pkg.new': [
       'añadir un paquete nuevo (`{pkg}`) con `{tool}`. Comando: `{cmd}`.',
       'un paquete nuevo trae código de terceros que corre en tu máquina y en el proyecto; los paquetes maliciosos o con nombre parecido existen.',
@@ -494,6 +499,11 @@ const CATALOG = {
       'publish the package with `{tool} publish`. Command: `{cmd}`.',
       'publishing uploads the package to the public registry, where anyone can install it from then on; a published version cannot be replaced.',
       'Approve it if this is the version you meant to publish. To rehearse without publishing, ask for `{tool} publish --dry-run`.',
+    ],
+    'supabase.remote': [
+      'run `supabase {sub}` against the real Supabase project. Command: `{cmd}`.',
+      'it changes the structure of the real database (tables and columns) or resets it; if it targets the wrong project or the change drops something, real data is affected.',
+      'Approve it if it is the right project and you reviewed the change. To rehearse without touching anything, ask for `--dry-run` or to run it with `--local`.',
     ],
     'pkg.new': [
       'add a new package (`{pkg}`) with `{tool}`. Command: `{cmd}`.',
